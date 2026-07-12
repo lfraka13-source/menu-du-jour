@@ -2585,6 +2585,11 @@ const SG_TXT = {
   person:{fr:"personne",en:"person"},
   persons:{fr:"personnes",en:"people"},
   forServings:{fr:"pour",en:"for"},
+  paywallTitle:{fr:"Liste de courses réservée aux abonnés",en:"Shopping list for subscribers only"},
+  paywallText:{fr:"Débloque la liste de courses de ce mode avec le même abonnement que le plan standard (7 jours d'essai gratuit, puis 9,99 €/mois).",en:"Unlock this mode's shopping list with the same subscription as the standard plan (7-day free trial, then $9.99/month)."},
+  subscribeBtn:{fr:"S'abonner — 9,99 €/mois",en:"Subscribe — $9.99/month"},
+  loginFirst:{fr:"Connecte-toi d'abord depuis l'onglet Courses du menu standard, puis reviens ici.",en:"Log in first from the Shopping tab on the standard menu, then come back here."},
+  checkingAccess:{fr:"Vérification de ton abonnement…",en:"Checking your subscription…"},
 };
 function sgT(key){ return SG_TXT[key][SG_LANG]; }
 
@@ -2966,7 +2971,56 @@ function sgRenderShoppingList(category, overlay){
   sgUpdateMealFilter(category, overlay);
 }
 
-/* ---------------- Construction du modal ---------------- */
+/* ---------------- Vérification d'abonnement (réutilise les vraies fonctions Supabase/Stripe de l'app) ---------------- */
+async function sgCheckAndRenderCourses(category, overlay){
+  const gate = overlay.querySelector(".sg-paywall-gate");
+  const content = overlay.querySelector(".sg-courses-content");
+  const titleEl = overlay.querySelector(".sg-paywall-title");
+  const textEl = overlay.querySelector(".sg-paywall-text");
+  const subscribeBtn = overlay.querySelector(".sg-subscribe-btn");
+  const statusEl = overlay.querySelector(".sg-paywall-status");
+
+  if(typeof authConfigured !== "function" || !authConfigured()){
+    gate.classList.add("hidden");
+    content.classList.remove("hidden");
+    sgRenderShoppingList(category, overlay);
+    return;
+  }
+
+  gate.classList.remove("hidden");
+  content.classList.add("hidden");
+  titleEl.textContent = sgT('checkingAccess');
+  textEl.textContent = "";
+  subscribeBtn.classList.add("hidden");
+  statusEl.textContent = "";
+
+  const session = await getValidSession();
+  const subscribed = await checkSubscriptionStatus(session);
+
+  if(subscribed){
+    gate.classList.add("hidden");
+    content.classList.remove("hidden");
+    sgRenderShoppingList(category, overlay);
+    return;
+  }
+
+  titleEl.textContent = sgT('paywallTitle');
+  textEl.textContent = sgT('paywallText');
+
+  if(session && session.access_token){
+    subscribeBtn.classList.remove("hidden");
+    subscribeBtn.textContent = sgT('subscribeBtn');
+    subscribeBtn.onclick = () => {
+      statusEl.textContent = "";
+      startCheckout(session).then(() => {}).catch(() => {
+        statusEl.textContent = "Erreur, réessaie.";
+      });
+    };
+  } else {
+    subscribeBtn.classList.add("hidden");
+    textEl.textContent = sgT('paywallText') + " " + sgT('loginFirst');
+  }
+}/* ---------------- Construction du modal ---------------- */
 function sgModalHTML(category){
   const title = SG_TXT.title[category][SG_LANG];
   const disclaimer = category === "sport" ? sgT('disclaimerSport') : sgT('disclaimerGrossesse');
@@ -3005,24 +3059,33 @@ function sgModalHTML(category){
           <div class="week-table month-view sg-month-table"></div>
         </section>
         <section class="sg-panel hidden" data-panel="courses">
-          <div class="scope-toggle sg-scope-toggle">
-            <button class="active" data-scope="today">${sgT('scopeToday')}</button>
-            <button data-scope="week">${sgT('tabWeek')}</button>
-            <button data-scope="month">${sgT('tabMonth')}</button>
+          <div class="sg-paywall-gate paywall-gate hidden">
+            <div class="paywall-icon">🔒</div>
+            <h3 class="sg-paywall-title"></h3>
+            <p class="paywall-text sg-paywall-text"></p>
+            <button class="subscribe-btn sg-subscribe-btn hidden"></button>
+            <p class="paywall-status sg-paywall-status"></p>
           </div>
-          <div class="meal-filter">
-            <span class="mf-label">${sgT('mfInclude')}</span>
-            <label class="sel-box"><input type="checkbox" class="sg-mf-input" data-meal="matin" checked><span>${SG_MEAL_LABEL.matin[SG_LANG]}</span></label>
-            <label class="sel-box"><input type="checkbox" class="sg-mf-input" data-meal="midi" checked><span>${SG_MEAL_LABEL.midi[SG_LANG]}</span></label>
-            <label class="sel-box"><input type="checkbox" class="sg-mf-input" data-meal="soir" checked><span>${SG_MEAL_LABEL.soir[SG_LANG]}</span></label>
-          </div>
-          <div class="receipt-wrap">
-            <div class="receipt-inner">
-              <div class="receipt-title sg-receipt-title"></div>
-              <div class="sg-rayon-blocks"></div>
-              <div class="receipt-footer sg-receipt-footer"></div>
+          <div class="sg-courses-content">
+            <div class="scope-toggle sg-scope-toggle">
+              <button class="active" data-scope="today">${sgT('scopeToday')}</button>
+              <button data-scope="week">${sgT('tabWeek')}</button>
+              <button data-scope="month">${sgT('tabMonth')}</button>
             </div>
-          </div>
+            <div class="meal-filter">
+              <span class="mf-label">${sgT('mfInclude')}</span>
+              <label class="sel-box"><input type="checkbox" class="sg-mf-input" data-meal="matin" checked><span>${SG_MEAL_LABEL.matin[SG_LANG]}</span></label>
+              <label class="sel-box"><input type="checkbox" class="sg-mf-input" data-meal="midi" checked><span>${SG_MEAL_LABEL.midi[SG_LANG]}</span></label>
+              <label class="sel-box"><input type="checkbox" class="sg-mf-input" data-meal="soir" checked><span>${SG_MEAL_LABEL.soir[SG_LANG]}</span></label>
+            </div>
+           <div class="receipt-wrap">
+              <div class="receipt-inner">
+                <div class="receipt-title sg-receipt-title"></div>
+                <div class="sg-rayon-blocks"></div>
+                <div class="receipt-footer sg-receipt-footer"></div>
+              </div>
+            </div>
+          </div> 
         </section>
       </main>
     </div>`;
@@ -3046,7 +3109,7 @@ function sgOpenModal(category){
       overlay.querySelectorAll(".sg-panel").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== btn.dataset.tab));
       if(btn.dataset.tab === "week") sgRenderWeekTable(category, overlay);
       if(btn.dataset.tab === "month") sgRenderMonthTable(category, overlay);
-      if(btn.dataset.tab === "courses") sgRenderShoppingList(category, overlay);
+      if(btn.dataset.tab === "courses") sgCheckAndRenderCourses(category, overlay);
     });
   });
 
@@ -3073,7 +3136,7 @@ function sgOpenModal(category){
       overlay.querySelectorAll(".sg-scope-toggle button").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       sgState[category].shoppingScope = btn.dataset.scope;
-      sgRenderShoppingList(category, overlay);
+      sgCheckAndRenderCourses(category, overlay);
     });
   });
 

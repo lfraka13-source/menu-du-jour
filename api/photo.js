@@ -71,15 +71,22 @@ export default async function handler(req, res) {
   if (!q) return res.status(400).json({ error: "Recherche manquante" });
   const fr = (req.query && req.query.locale) === "fr-FR";
 
-  for (const provider of [() => fromPexels(q, fr), () => fromOpenverse(q), () => fromCommons(q)]) {
-    try {
-      const photo = await provider();
-      if (photo && photo.src) {
-        res.setHeader("Cache-Control", "public, s-maxage=2592000, stale-while-revalidate=86400");
-        return res.status(200).json(photo);
+  // Si la recherche complète ne donne rien, on réessaie avec moins de mots
+  // ("scrambled eggs smoked salmon" -> "scrambled eggs smoked" -> "scrambled eggs")
+  const words = q.replace(/\bfood\b/gi, "").split(/\s+/).filter(Boolean);
+  const queries = [q];
+  for (let n = Math.min(words.length - 1, 3); n >= 2; n--) queries.push(words.slice(0, n).join(" "));
+  for (const query of [...new Set(queries)]) {
+    for (const provider of [() => fromPexels(query, fr), () => fromOpenverse(query), () => fromCommons(query + " food")]) {
+      try {
+        const photo = await provider();
+        if (photo && photo.src) {
+          res.setHeader("Cache-Control", "public, s-maxage=2592000, stale-while-revalidate=86400");
+          return res.status(200).json(photo);
+        }
+      } catch (e) {
+        console.error("Source photo en échec :", e.message);
       }
-    } catch (e) {
-      console.error("Source photo en échec :", e.message);
     }
   }
   res.setHeader("Cache-Control", "public, s-maxage=3600");

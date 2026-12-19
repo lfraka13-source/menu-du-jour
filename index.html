@@ -1635,8 +1635,34 @@ var MDJ_PHOTO_CACHE_KEY = "photos-plats-v2";
 var mdjPhotoCache = (function(){ try{ return JSON.parse(localStorage.getItem(MDJ_PHOTO_CACHE_KEY)||"{}") || {}; }catch(e){ return {}; } })();
 var mdjPhotoPending = {};
 var mdjPhotosOff = false;
+var MDJ_FR_EN = [
+  [/blancs? d'?œufs?|omelette/,"omelette"],[/œufs? brouillés?/,"scrambled eggs"],[/œufs? durs?/,"boiled eggs"],[/œufs?|oeufs?/,"eggs"],
+  [/skyr|yaourt grec|yaourt/,"yogurt bowl"],[/fromage blanc|cottage cheese/,"cottage cheese bowl"],[/porridge|flocons d'avoine|muesli/,"oatmeal"],
+  [/smoothie/,"smoothie"],[/shake/,"protein shake"],[/pancakes?/,"pancakes"],[/crêpes?/,"crepes"],[/gaufres?/,"waffles"],[/pain perdu/,"french toast"],
+  [/riz au lait/,"rice pudding"],[/céréales/,"cereal bowl milk"],[/tartines?|toast/,"toast"],[/wrap/,"wrap"],[/sandwich/,"sandwich"],
+  [/croque-monsieur/,"croque monsieur"],[/quiche/,"quiche"],[/lasagnes?/,"lasagna"],[/gratin dauphinois/,"potato gratin"],[/gratin/,"gratin"],
+  [/bolognaise/,"spaghetti bolognese"],[/carbonara/,"carbonara"],[/risotto/,"risotto"],[/couscous/,"couscous"],[/tajine/,"tagine"],
+  [/blanquette/,"creamy chicken stew"],[/curry/,"curry"],[/chili/,"chili"],[/basquaise/,"chicken peppers stew"],[/taboulé/,"tabbouleh"],
+  [/velouté|soupe/,"soup"],[/salade de pâtes/,"pasta salad"],[/salade de riz/,"rice salad"],[/salade/,"salad"],[/bowl/,"bowl"],
+  [/poulet|dinde/,"chicken"],[/bœuf|steak|émincé de bœuf/,"beef"],[/veau/,"veal"],[/saumon/,"salmon"],[/cabillaud|poisson/,"white fish"],
+  [/thon/,"tuna"],[/crevettes?/,"shrimp"],[/tofu/,"tofu"],[/jambon/,"ham"],[/pâtes|nouilles/,"pasta"],[/riz/,"rice"],[/quinoa/,"quinoa"],
+  [/patate douce/,"sweet potato"],[/purée/,"mashed potatoes"],[/pommes? de terre/,"potatoes"],[/brocolis?/,"broccoli"],[/haricots verts/,"green beans"],
+  [/épinards/,"spinach"],[/courgettes?/,"zucchini"],[/ratatouille/,"ratatouille"],[/légumes/,"vegetables"],[/avocat/,"avocado"],[/banane/,"banana"],
+  [/fruits rouges|myrtilles/,"berries"],[/galette de sarrasin/,"buckwheat galette"],[/poêlée|sauté/,"stir fry"],
+];
+function mdjFrToEn(name){
+  let n = String(name||"").toLowerCase();
+  const words = [];
+  for(const [re, en] of MDJ_FR_EN){
+    if(re.test(n)){ words.push(en); n = n.replace(re, " "); }
+    if(words.length >= 3) break;
+  }
+  return words.join(" ");
+}
 function mdjPhotoQuery(recipe){
   if(typeof PHOTO_QUERIES !== "undefined" && PHOTO_QUERIES[recipe.id]) return {q: PHOTO_QUERIES[recipe.id], fr:false};
+  const en = mdjFrToEn(recipe.name);
+  if(en) return {q: en + " food", fr:false};
   const q = String(recipe.name||"")
     .replace(/\([^)]*\)/g, " ")
     .replace(/\b(bien cuite?s?|pasteurisée?s?|maison|light|léger|légère|haute protéine|protéinée?|0%|5%( MG)?)\b/gi, " ")
@@ -1646,7 +1672,7 @@ function mdjPhotoQuery(recipe){
 function mdjEsc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function mdjPhotoImgHTML(p, alt){
   return `<img src="${mdjEsc(p.src)}" alt="${mdjEsc(alt)}" loading="lazy">` +
-    (p.by ? `<a class="photo-credit" href="${mdjEsc(p.link||"https://www.pexels.com")}" target="_blank" rel="noopener">📷 ${mdjEsc(p.by)} · Pexels</a>` : "");
+    (p.by ? `<a class="photo-credit" href="${mdjEsc(p.link||"#")}" target="_blank" rel="noopener" title="${mdjEsc((p.source||"")+(p.license?" – "+p.license:""))}">📷 ${mdjEsc(p.by)}${p.license ? " · "+mdjEsc(p.license) : (p.source ? " · "+mdjEsc(p.source) : "")}</a>` : "");
 }
 function mdjLoadPhoto(recipe){
   const {q, fr} = mdjPhotoQuery(recipe);

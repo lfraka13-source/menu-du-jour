@@ -376,7 +376,7 @@
   /* --- Photo tiles --- */
   .photo-tile{
     position:relative;
-    width:100%;height:118px;
+    width:100%;height:170px;
     border-radius:14px;
     margin-bottom:10px;
     display:flex;align-items:center;justify-content:center;
@@ -401,7 +401,11 @@
   }
   .photo-tile.small{height:54px;margin-bottom:8px;border-radius:10px;}
   .photo-tile.small .plate{width:38px;height:38px;font-size:18px;box-shadow:0 3px 8px rgba(0,0,0,0.25);}
-  .photo-tile img{width:100%;height:100%;object-fit:cover;display:block;}
+  .photo-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;animation:mdjFade .4s ease;}
+  @keyframes mdjFade{from{opacity:0}to{opacity:1}}
+  .photo-tile .photo-credit{position:absolute;right:6px;bottom:6px;z-index:2;font-size:10px;line-height:1;padding:3px 6px;border-radius:999px;background:rgba(0,0,0,0.45);color:#fff;text-decoration:none;}
+  .photo-tile.small .photo-credit{display:none;}
+  .photo-tile.small{height:110px !important;}
 
   /* --- Week table --- */
   .week-table{
@@ -1625,24 +1629,61 @@ async function ensurePhotoLoaded(recipe){
   return promise;
 }
 
-function hydratePhotos(){
-  if(!pexelsKey) return;
-  document.querySelectorAll(".photo-tile[data-recipe]").forEach(tile => {
-    if(tile.dataset.hydrated) return;
-    const recipe = findRecipe(tile.dataset.recipe);
-    if(!recipe) return;
-    if(photoCache[recipe.id]){
-      tile.innerHTML = `<img src="${photoCache[recipe.id]}" alt="${recipe.name}">`;
-      tile.dataset.hydrated = "1";
-      return;
-    }
-    tile.dataset.hydrated = "1";
-    ensurePhotoLoaded(recipe).then(url => {
-      if(url){
-        tile.innerHTML = `<img src="${url}" alt="${recipe.name}">`;
+// Photos des plats : récupérées par /api/photo (clé Pexels côté serveur),
+// gardées en cache sur le téléphone pour ne pas recharger à chaque fois.
+var MDJ_PHOTO_CACHE_KEY = "photos-plats-v2";
+var mdjPhotoCache = (function(){ try{ return JSON.parse(localStorage.getItem(MDJ_PHOTO_CACHE_KEY)||"{}") || {}; }catch(e){ return {}; } })();
+var mdjPhotoPending = {};
+var mdjPhotosOff = false;
+function mdjPhotoQuery(recipe){
+  if(typeof PHOTO_QUERIES !== "undefined" && PHOTO_QUERIES[recipe.id]) return {q: PHOTO_QUERIES[recipe.id], fr:false};
+  const q = String(recipe.name||"")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b(bien cuite?s?|pasteurisée?s?|maison|light|léger|légère|haute protéine|protéinée?|0%|5%( MG)?)\b/gi, " ")
+    .replace(/[&,]/g, " ").replace(/\s+/g, " ").trim();
+  return {q, fr:true};
+}
+function mdjEsc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function mdjPhotoImgHTML(p, alt){
+  return `<img src="${mdjEsc(p.src)}" alt="${mdjEsc(alt)}" loading="lazy">` +
+    (p.by ? `<a class="photo-credit" href="${mdjEsc(p.link||"https://www.pexels.com")}" target="_blank" rel="noopener">📷 ${mdjEsc(p.by)} · Pexels</a>` : "");
+}
+function mdjLoadPhoto(recipe){
+  const {q, fr} = mdjPhotoQuery(recipe);
+  const key = (fr?"fr:":"en:")+q;
+  if(mdjPhotoCache[key]) return Promise.resolve(mdjPhotoCache[key]);
+  if(mdjPhotosOff) return Promise.resolve(null);
+  if(mdjPhotoPending[key]) return mdjPhotoPending[key];
+  mdjPhotoPending[key] = fetch("/api/photo?q="+encodeURIComponent(q)+(fr?"&locale=fr-FR":""))
+    .then(r => { if(r.status === 503) mdjPhotosOff = true; return r.ok ? r.json() : null; })
+    .then(p => {
+      if(p && p.src){
+        mdjPhotoCache[key] = p;
+        try{ localStorage.setItem(MDJ_PHOTO_CACHE_KEY, JSON.stringify(mdjPhotoCache)); }catch(e){}
+        return p;
       }
-    });
+      return null;
+    })
+    .catch(() => null);
+  return mdjPhotoPending[key];
+}
+function mdjHydratePhotos(root, finder){
+  (root||document).querySelectorAll(".photo-tile[data-recipe]:not([data-hydrated])").forEach(tile => {
+    tile.dataset.hydrated = "1";
+    const id = tile.dataset.recipe;
+    const recipe = (finder ? finder(id) : null) || findRecipe(id) || (window.MDJ_EXTRA_RECIPES||[]).find(r => r.id === id);
+    if(!recipe) return;
+    mdjLoadPhoto(recipe).then(p => { if(p) tile.innerHTML = mdjPhotoImgHTML(p, recipe.name); });
   });
+}
+function hydratePhotos(){ mdjHydratePhotos(document); }
+// Toute nouvelle vignette affichée (menus, fenêtres Sport/Grossesse…) reçoit sa photo
+if(typeof MutationObserver !== "undefined"){
+  let mdjPhotoTimer = null;
+  new MutationObserver(() => {
+    clearTimeout(mdjPhotoTimer);
+    mdjPhotoTimer = setTimeout(() => mdjHydratePhotos(document), 50);
+  }).observe(document.documentElement, {childList:true, subtree:true});
 }
 const DISH_THEMES = [
   [/saumon|poisson|crevette|tartare/i, ["#2f6166","#6fb3ad"]],
@@ -1728,10 +1769,11 @@ function dishName(recipe){ return lang==="fr" ? recipe.name : (RECIPE_EN[recipe.
 function dishSteps(recipe){ return lang==="fr" ? recipe.steps : (RECIPE_EN[recipe.id]&&RECIPE_EN[recipe.id].steps || recipe.steps); }
 
 function photoTileHTML(recipe, sizeClass){
-  const cached = photoCache[recipe.id];
+  const {q, fr} = mdjPhotoQuery(recipe);
+  const cached = mdjPhotoCache[(fr?"fr:":"en:")+q];
   const [a,b] = getDishTheme(recipe.name);
   if(cached){
-    return `<div class="photo-tile ${sizeClass||''}" data-recipe="${recipe.id}" data-hydrated="1"><img src="${cached}" alt="${recipe.name}"></div>`;
+    return `<div class="photo-tile ${sizeClass||''}" data-recipe="${recipe.id}" data-hydrated="1">${mdjPhotoImgHTML(cached, recipe.name)}</div>`;
   }
   return `<div class="photo-tile ${sizeClass||''}" data-recipe="${recipe.id}" style="--tile-a:${a};--tile-b:${b};"><span class="plate">${recipe.photo||"🍽️"}</span></div>`;
 }
@@ -3854,6 +3896,7 @@ function sgScaleFactor(category){ return sgState[category].servings / SG_BASE_SE
 /* ---------------- Génération du menu (avec anti-répétition 14 jours, comme le standard) ---------------- */
 /* Recettes de grossesse avec crudités (légumes crus) : écartées tant que
    l'utilisatrice n'a pas indiqué être immunisée contre la toxoplasmose. */
+window.MDJ_EXTRA_RECIPES = SPORT_RECIPES.concat(GROSSESSE_RECIPES);
 var SG_RAW_VEG_IDS = ["gr-m14","gr-d2","gr-d7","gr-d14","gr-d17"];
 function sgToxo(){ return sgGet("grossesse", "toxo", "inconnu"); } // "immunisee" | "non" | "inconnu"
 // Recettes proposables : profil alimentaire (onglet Frigo) + toxoplasmose
@@ -4027,7 +4070,7 @@ function sgRenderMealCards(category, overlay){
     card.className = "meal-card";
     card.innerHTML = `
       <span class="tag ${meal}">${SG_MEAL_LABEL[meal][SG_LANG]}</span>
-      <div class="sg-photo-tile">${recipe.photo}</div>
+      ${typeof photoTileHTML === "function" ? photoTileHTML(recipe) : `<div class="sg-photo-tile">${recipe.photo}</div>`}
       <h2>${recipe.name}</h2>
       <div class="meta">⏱ ${recipe.temps} · 🔥 ${recipe.kcal} kcal/pers.${proteines}<span class="kcal-note" title="${sgT('kcalNote')}"> (?)</span> · ${sgT('forServings')} ${sgState[category].servings} ${sgState[category].servings>1?sgT('persons'):sgT('person')}</div>
       <button class="toggle-btn" data-id="${recipe.id}">${sgT('seeRecipe')}</button>
@@ -4072,7 +4115,7 @@ function sgRenderMealCards(category, overlay){
 function sgRecipeExpandHTML(category, recipe, dateKey, meal){
   const proteines = recipe.proteines ? ` · 💪 ${recipe.proteines} g prot./pers.` : "";
   return `
-    <div class="sg-photo-tile small">${recipe.photo}</div>
+    ${typeof photoTileHTML === "function" ? photoTileHTML(recipe, "small") : `<div class="sg-photo-tile small">${recipe.photo}</div>`}
     <div class="exp-meta">⏱ ${recipe.temps} · 🔥 ${recipe.kcal} kcal/pers.${proteines}<span class="kcal-note" title="${sgT('kcalNote')}"> (?)</span></div>
     <h4>${sgT('ingredients')}</h4>
     <ul>${recipe.ingredients.map(i => `<li>• ${sgIngLine(i, sgScaleFactor(category))}</li>`).join("")}</ul>

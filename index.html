@@ -1090,15 +1090,6 @@ async function renderPaywall(){
     const manageSubscriptionBtn = document.getElementById("manage-subscription-btn");
     const status = document.getElementById("paywall-status");
 
-  if(mdjTestPremium()){
-    // Mode test (versions de test Vercel uniquement) : Premium sans connexion
-    gate.classList.add("hidden");
-    content.classList.remove("hidden");
-    mdjPremium = true;
-    mdjLoggedIn = false;
-    return;
-  }
-
   if(!authConfigured() && !previewPaywall){
     // Configuration pas encore branchée : on montre la liste en libre accès
     // pour ne pas bloquer les tests avant que Supabase/Stripe soient prêts.
@@ -2966,30 +2957,6 @@ var MDJ_TXT = {
 };
 function mdjT(k){ return MDJ_TXT[k][(typeof lang!=="undefined" && lang==="en") ? "en" : "fr"]; }
 
-// Mode test Premium : uniquement sur les adresses de test Vercel
-// (menu-du-jour-xxxx-lfraka.vercel.app / menu-du-jour-git-...), jamais sur
-// menu-du-jour.com. Activé avec ?premium=test, désactivé avec ?premium=off.
-function mdjIsTestHost(){
-  return /^menu-du-jour-(git-[a-z0-9-]+|[a-z0-9]{9})-lfraka\.vercel\.app$/.test(location.hostname);
-}
-function mdjTestPremium(){
-  if(!mdjIsTestHost()) return false;
-  try{
-    const q = new URLSearchParams(location.search).get("premium");
-    if(q === "test") sessionStorage.setItem("mdj-test-premium", "1");
-    if(q === "off") sessionStorage.removeItem("mdj-test-premium");
-    return sessionStorage.getItem("mdj-test-premium") === "1";
-  }catch(e){ return false; }
-}
-function mdjRenderTestBanner(){
-  if(!mdjTestPremium() || document.getElementById("mdj-test-banner")) return;
-  const b = document.createElement("div");
-  b.id = "mdj-test-banner";
-  b.style.cssText = "background:#7C8C5A;color:#fff;text-align:center;font-size:12.5px;font-weight:600;padding:6px 10px;";
-  b.textContent = "🧪 Mode test Premium (visible uniquement sur la version de test)";
-  document.body.insertBefore(b, document.body.firstChild);
-}
-
 function mdjOpenPremium(){
   const tab = document.querySelector('[data-tab="courses"]');
   if(tab) tab.click();
@@ -3097,7 +3064,6 @@ function mdjRenderPaywallExtras(){
 }
 
 function mdjApplyPremiumUI(){
-  mdjRenderTestBanner();
   ["courses","mois"].forEach(tab => {
     const btn = document.querySelector(`[data-tab="${tab}"]`);
     if(btn) btn.classList.toggle("premium-tab", !mdjPremium);

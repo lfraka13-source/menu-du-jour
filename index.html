@@ -2098,6 +2098,7 @@ document.querySelectorAll(".lang-toggle button").forEach(btn => {
     await renderMonthTable();
     fgRender();
     mdjApplyPremiumUI();
+    mdjInitHelp();
   });
 });
 
@@ -3127,9 +3128,133 @@ function mdjInjectStyles(){
   document.head.appendChild(style);
 }
 
+/* ===================================================================
+   AIDE : bouton ❓ "Comment ça marche ?" + ouverture auto à la 1re visite
+   =================================================================== */
+var MDJ_HELP_KEY = "mdj-aide-vue";
+var MDJ_HELP = {
+  title:{fr:"Comment ça marche ?",en:"How does it work?"},
+  steps:[
+    {icon:"🍽️", tab:"menu",
+     t:{fr:"Ton menu",en:"Your menu"},
+     d:{fr:"Chaque jour, 3 repas te sont proposés. Un plat ne te plaît pas ? Touche « Remplacer ».",en:"Every day, 3 meals are suggested. Don't like one? Tap “Replace”."}},
+    {icon:"🥜", tab:"frigo", focus:"fg-profile-card",
+     t:{fr:"Tes goûts",en:"Your tastes"},
+     d:{fr:"Allergie, régime, pas de porc ? Indique-le dans l'onglet Frigo : tes menus s'adaptent tout seuls.",en:"Allergy, diet, no pork? Set it in the Fridge tab: your menus adapt automatically."}},
+    {icon:"🧺", tab:"frigo",
+     t:{fr:"Ton frigo",en:"Your fridge"},
+     d:{fr:"Note ce que tu as déjà (ou prends-le en photo) : tu reçois des idées de recettes et tu ne rachètes rien en double.",en:"Note what you already have (or snap a photo): get recipe ideas and never buy twice."}},
+    {icon:"🛒", tab:"courses",
+     t:{fr:"Tes courses",en:"Your shopping"},
+     d:{fr:"La liste se fait toute seule, rangée par rayon. Coche les articles au fur et à mesure dans le magasin.",en:"The list writes itself, sorted by aisle. Tick items off as you shop."}},
+  ],
+  go:{fr:"C'est parti !",en:"Let's go!"},
+  see:{fr:"Voir",en:"See"},
+  hint:{fr:"💡 Coche les articles au fur et à mesure dans le magasin. Ta liste est gardée même si tu fermes l'appli.",en:"💡 Tick items off as you shop. Your list is kept even if you close the app."},
+};
+function mdjH(o){ return o[(typeof lang!=="undefined" && lang==="en") ? "en" : "fr"]; }
+
+function mdjCloseHelp(){
+  const m = document.getElementById("mdj-help");
+  if(m) m.remove();
+  try{ localStorage.setItem(MDJ_HELP_KEY, "1"); }catch(e){}
+}
+function mdjOpenHelp(){
+  mdjCloseHelp();
+  const m = document.createElement("div");
+  m.id = "mdj-help";
+  m.className = "mdj-help";
+  m.setAttribute("role", "dialog");
+  m.innerHTML = `
+    <div class="mdj-help-box">
+      <button class="mdj-help-x" aria-label="Fermer">✕</button>
+      <h2>${mdjH(MDJ_HELP.title)}</h2>
+      <ol class="mdj-help-steps">
+        ${MDJ_HELP.steps.map((s,i) => `
+          <li>
+            <span class="mdj-help-icon">${s.icon}</span>
+            <div>
+              <strong>${i+1}. ${mdjH(s.t)}</strong>
+              <p>${mdjH(s.d)}</p>
+              <button class="mdj-help-see" data-i="${i}">${mdjH(MDJ_HELP.see)} →</button>
+            </div>
+          </li>`).join("")}
+      </ol>
+      <button class="mdj-cta mdj-help-go">${mdjH(MDJ_HELP.go)}</button>
+    </div>`;
+  document.body.appendChild(m);
+  m.addEventListener("click", e => { if(e.target === m) mdjCloseHelp(); });
+  m.querySelector(".mdj-help-x").addEventListener("click", mdjCloseHelp);
+  m.querySelector(".mdj-help-go").addEventListener("click", mdjCloseHelp);
+  m.querySelectorAll(".mdj-help-see").forEach(btn => btn.addEventListener("click", () => {
+    const step = MDJ_HELP.steps[Number(btn.dataset.i)];
+    mdjCloseHelp();
+    const tab = document.querySelector(`[data-tab="${step.tab}"]`);
+    if(tab) tab.click();
+    setTimeout(() => {
+      const el = step.focus ? document.getElementById(step.focus) : document.querySelector("nav.tabs");
+      if(el && el.scrollIntoView) el.scrollIntoView({behavior:"smooth", block:"start"});
+    }, 60);
+  }));
+}
+function mdjInitHelp(){
+  const actions = document.querySelector(".header-actions");
+  let btn = document.getElementById("mdj-help-btn");
+  if(actions && !btn){
+    btn = document.createElement("button");
+    btn.id = "mdj-help-btn";
+    btn.className = "mdj-help-btn";
+    btn.textContent = "?";
+    btn.addEventListener("click", mdjOpenHelp);
+    actions.insertBefore(btn, actions.firstChild);
+  }
+  if(btn) btn.setAttribute("aria-label", mdjH(MDJ_HELP.title));
+  // petite aide dans la liste de courses
+  const period = document.getElementById("list-period");
+  let hint = document.getElementById("mdj-course-hint");
+  if(period && !hint){
+    hint = document.createElement("p");
+    hint.id = "mdj-course-hint";
+    hint.className = "mdj-course-hint";
+    period.insertAdjacentElement("afterend", hint);
+  }
+  if(hint) hint.textContent = mdjH(MDJ_HELP.hint);
+}
+function mdjMaybeShowHelpFirstVisit(){
+  let seen = false;
+  try{ seen = localStorage.getItem(MDJ_HELP_KEY) === "1"; }catch(e){ seen = true; }
+  if(!seen) mdjOpenHelp();
+}
+function mdjInjectHelpStyles(){
+  if(document.getElementById("mdj-help-styles")) return;
+  const style = document.createElement("style");
+  style.id = "mdj-help-styles";
+  style.textContent = `
+  .mdj-help-btn{width:32px;height:32px;border-radius:50%;border:1px solid var(--chalk-line);background:rgba(245,243,238,0.08);color:var(--chalk-text);font-family:inherit;font-weight:700;font-size:15px;cursor:pointer;}
+  .mdj-help{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,0.6);display:flex;align-items:flex-end;justify-content:center;}
+  @media (min-width:600px){ .mdj-help{align-items:center;} }
+  .mdj-help-box{position:relative;width:100%;max-width:460px;max-height:92vh;overflow:auto;background:var(--chalk-bg-2);color:var(--chalk-text);border-radius:22px 22px 0 0;padding:22px 20px 20px;box-shadow:0 -10px 30px rgba(0,0,0,0.4);}
+  @media (min-width:600px){ .mdj-help-box{border-radius:22px;} }
+  .mdj-help-box h2{font-family:'Caveat',cursive;font-size:32px;margin:0 30px 12px 0;}
+  .mdj-help-x{position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;border:none;background:rgba(245,243,238,0.1);color:var(--chalk-text);cursor:pointer;}
+  .mdj-help-steps{list-style:none;margin:0 0 16px;padding:0;}
+  .mdj-help-steps li{display:flex;gap:12px;padding:12px 0;border-bottom:1px dashed var(--chalk-line);}
+  .mdj-help-steps li:last-child{border-bottom:none;}
+  .mdj-help-icon{font-size:30px;line-height:1;flex:none;width:40px;text-align:center;}
+  .mdj-help-steps strong{font-size:15.5px;}
+  .mdj-help-steps p{margin:3px 0 4px;font-size:14px;line-height:1.45;color:rgba(245,243,238,0.8);}
+  .mdj-help-see{border:none;background:none;padding:0;color:var(--miel);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .mdj-help-go{background:var(--tomate) !important;color:#fff !important;}
+  .mdj-course-hint{font-size:12.5px;color:rgba(245,243,238,0.65);margin:0 0 12px;}
+  `;
+  document.head.appendChild(style);
+}
+
 fgInjectStyles();
 mdjInjectStyles();
-initCookieBanner();render();
+mdjInjectHelpStyles();
+mdjInitHelp();
+initCookieBanner();render().then(mdjMaybeShowHelpFirstVisit);
 </script>
 <!-- Vercel Web Analytics : mesure des vues et visiteurs, sans cookies -->
 <script defer src="/_vercel/insights/script.js"></script>

@@ -114,7 +114,8 @@ async function analysePhoto(body) {
     '{"items":["..."]}. ' +
     (fr ? "Noms en français, " : "Names in English, ") +
     "courts et génériques (ex : « œufs », « lait », « tomates », « riz », « jambon »), sans marque ni quantité, " +
-    "sans doublon, 40 éléments maximum. N'invente rien : si tu n'es pas sûr d'un produit, ne le mets pas. " +
+    "sans doublon, 40 éléments maximum. Lis aussi les étiquettes des emballages visibles (paquets de pâtes, boîtes de conserve, bocaux, briques de lait) pour savoir ce qu'ils contiennent. " +
+    "Ignore les objets qui ne se mangent pas (vaisselle, produits ménagers). N'invente rien : si tu n'es pas sûr d'un produit, ne le mets pas. " +
     'Si la photo ne montre aucun aliment, réponds {"items":[]}.';
   const out = await askClaude(
     system,

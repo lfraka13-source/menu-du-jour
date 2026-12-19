@@ -1,0 +1,23 @@
+{
+  "name": "Menu du jour – On mange quoi ce soir ?",
+  "short_name": "Menu du jour",
+  "description": "Prends ton frigo en photo, et hop : une recette avec ce que tu as déjà. Menus de la semaine et liste de courses automatique.",
+  "id": "/",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2B2E28",
+  "theme_color": "#2B2E28",
+  "lang": "fr",
+  "categories": ["food", "lifestyle", "health"],
+  "icons": [
+    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Prendre mon frigo en photo", "short_name": "Photo frigo", "url": "/?action=photo", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Ma liste de courses", "short_name": "Courses", "url": "/?tab=courses", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

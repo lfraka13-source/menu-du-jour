@@ -1,9 +1,9 @@
 # Conditions Générales d'Utilisation et de Vente — Menu du jour
 
-*Dernière mise à jour : 12/07/2026*
+*Dernière mise à jour : 19/12/2026*
 
 ## Article 1 — Objet
-Les présentes conditions régissent l'utilisation de l'application "Menu du jour", éditée par Clément Arliaud, auto-entrepreneur immatriculé sous le SIRET 953 500 303 00011, Six-Fours-les-Plages (83140), France. Les informations complètes relatives à l'éditeur et à l'hébergeur figurent dans nos [Mentions légales](./mentions-legales.md).
+Les présentes conditions régissent l'utilisation de l'application "Menu du jour", éditée par Clément Arliaud, auto-entrepreneur immatriculé sous le SIRET 953 500 303 00029, Six-Fours-les-Plages (83140), France. Les informations complètes relatives à l'éditeur et à l'hébergeur figurent dans nos [Mentions légales](./mentions-legales.md).
 
 ## Article 2 — Description du service
 "Menu du jour" est une application web (accessible via navigateur, installable en PWA) qui génère automatiquement des suggestions de recettes quotidiennes (petit-déjeuner, déjeuner, dîner) et une liste de courses associée avec estimation de prix. L'application propose également deux modes complémentaires et optionnels, "Sport / Diète" et "Grossesse", offrant des recettes et des listes de courses adaptées à ces contextes, selon les mêmes principes de fonctionnement. Une version disponible sur l'App Store et/ou Google Play pourra être proposée ultérieurement ; les présentes conditions s'appliqueront également à cette version, sous réserve de conditions tarifaires ou de paiement spécifiques imposées par ces plateformes.

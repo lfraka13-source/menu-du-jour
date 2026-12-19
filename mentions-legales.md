@@ -1,13 +1,13 @@
 # Mentions légales — Menu du jour
 
-*Dernière mise à jour : 12/07/2026*
+*Dernière mise à jour : 19/12/2026*
 
 ## Éditeur du site
 Le site et l'application "Menu du jour" (menu-du-jour.com) sont édités par :
 
 Clément Arliaud
 Auto-entrepreneur (activité : édition de logiciels, code NAF/APE 5829C — Édition de logiciels)
-SIRET : 953 500 303 00011
+SIRET : 953 500 303 00029
 Adresse : Six-Fours-les-Plages (83140), France
 Email : menu-du-jour@outlook.com
 

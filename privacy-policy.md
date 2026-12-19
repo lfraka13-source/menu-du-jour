@@ -1,9 +1,9 @@
 # Politique de confidentialité — Menu du jour
 
-*Dernière mise à jour : 12/07/2026*
+*Dernière mise à jour : 19/12/2026*
 
 ## 1. Qui sommes-nous
-Cette application est éditée par Clément Arliaud, auto-entrepreneur immatriculé sous le SIRET 953 500 303 00011, Six-Fours-les-Plages (83140), France.
+Cette application est éditée par Clément Arliaud, auto-entrepreneur immatriculé sous le SIRET 953 500 303 00029, Six-Fours-les-Plages (83140), France.
 Contact : menu-du-jour@outlook.com
 Informations complètes sur l'éditeur et l'hébergeur : voir nos [Mentions légales](./mentions-legales.md).
 
@@ -14,6 +14,8 @@ Informations complètes sur l'éditeur et l'hébergeur : voir nos [Mentions lég
 - **Données publicitaires** (uniquement si tu acceptes les cookies non essentiels) : pages visitées, actions effectuées sur le site, identifiants publicitaires, adresse IP. Ces données sont collectées via le pixel Meta (Facebook/Instagram) pour mesurer l'efficacité de nos publicités.
 
 Les modes optionnels "Sport / Diète" et "Grossesse" fonctionnent séparément du reste de l'application : les préférences associées (menu du jour, sélection pour la liste de courses) sont stockées uniquement en local, dans le navigateur de ton appareil (localStorage), et ne sont jamais transmises à nos serveurs, à Supabase, ni à aucun tiers.
+
+L'onglet "Frigo" (aliments à éviter, liste de ton frigo et de tes placards) fonctionne de la même façon : ces informations sont stockées uniquement dans le navigateur de ton appareil. Elles ne sont envoyées à un prestataire que lorsque tu utilises toi-même une fonction IA (voir section 4).
 
 Nous ne collectons **aucune donnée de paiement** directement : les informations de carte bancaire sont saisies uniquement sur les pages sécurisées de Stripe, notre prestataire de paiement, et ne transitent jamais par nos serveurs.
 
@@ -30,13 +32,14 @@ En résumé : la plupart des données sont traitées parce qu'elles sont nécess
 ## 4. Qui a accès à ces données
 - **Supabase** (hébergeur de la base de données, société tierce, conforme RGPD) — stocke ton compte et ton statut d'abonnement.
 - **Stripe** (prestataire de paiement, société tierce, conforme RGPD/PCI-DSS) — traite les paiements et sait uniquement que tu es abonné, pas comment tu utilises l'app.
+- **Anthropic** (fournisseur de l'IA Claude, uniquement quand tu utilises une fonction IA de l'onglet "Frigo") — reçoit la photo que tu prends ou ta liste d'ingrédients, ainsi que les aliments que tu as choisi d'éviter, le temps de générer la réponse. Ne prends pas en photo de documents ou de personnes : seule la photo de tes aliments est utile.
 - **Pexels** (si tu actives les photos de plats) — reçoit uniquement le nom des recettes pour rechercher des images, pas tes données personnelles.
 - **Meta (Facebook/Instagram)** (uniquement si tu acceptes les cookies publicitaires) — reçoit des données de navigation via le pixel Meta, pour mesurer l'efficacité de nos publicités et te présenter des annonces pertinentes. Tu peux gérer tes préférences publicitaires directement dans les paramètres de ton compte Meta.
 
 Nous ne vendons ni ne louons tes données à des tiers.
 
 ## 5. Transferts de données hors Union européenne
-Certains de nos prestataires (Vercel, Stripe, Meta) sont des sociétés basées aux États-Unis et peuvent traiter tes données en dehors de l'Union européenne. Ces transferts sont encadrés par des garanties reconnues par le RGPD, notamment les clauses contractuelles types (CCT) adoptées par la Commission européenne et/ou les certifications propres à chaque prestataire. Tu peux obtenir une copie de ces garanties en nous contactant à menu-du-jour@outlook.com.
+Certains de nos prestataires (Vercel, Stripe, Meta, Anthropic) sont des sociétés basées aux États-Unis et peuvent traiter tes données en dehors de l'Union européenne. Ces transferts sont encadrés par des garanties reconnues par le RGPD, notamment les clauses contractuelles types (CCT) adoptées par la Commission européenne et/ou les certifications propres à chaque prestataire. Tu peux obtenir une copie de ces garanties en nous contactant à menu-du-jour@outlook.com.
 
 ## 6. Combien de temps nous gardons tes données
 Tes données de compte sont conservées tant que ton compte existe. Tu peux demander leur suppression à tout moment (voir section 7). Les données publicitaires collectées via Meta sont conservées selon la politique de conservation de Meta, généralement 180 jours maximum. Les préférences des modes "Sport / Diète" et "Grossesse" restant uniquement sur ton appareil, tu peux les supprimer à tout moment en effaçant les données de navigation de ton navigateur pour ce site.

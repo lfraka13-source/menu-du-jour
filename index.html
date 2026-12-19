@@ -434,6 +434,10 @@
   .scope-toggle{
     display:flex;gap:6px;margin-bottom:12px;
   }
+  .budget-row{display:flex;align-items:center;gap:10px;padding:12px 20px 0;}
+  .budget-label{font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:rgba(245,243,238,0.6);}
+  .budget-row .scope-toggle{flex:1;margin-bottom:0;}
+  .budget-row .scope-toggle button{padding:8px 6px;}
   .scope-toggle button{
     flex:1;padding:10px 8px;border-radius:20px;
     font-family:'Work Sans',sans-serif;font-size:13px;font-weight:600;
@@ -567,7 +571,7 @@
     <button data-tab="mois">Mois</button>
     <button data-tab="courses">Courses</button>
     <button data-tab="frigo">Frigo</button>
-  </nav><div class="scope-toggle" id="budget-toggle"><button data-budget="bas">Petit prix</button><button data-budget="moyen">Confort</button><button class="active" data-budget="mixte">Mixte</button></div>
+  </nav><div class="budget-row"><span class="budget-label" id="budget-label">Budget</span><div class="scope-toggle" id="budget-toggle"><button data-budget="bas">Petit prix</button><button data-budget="moyen">Confort</button><button class="active" data-budget="mixte">Mixte</button></div></div>
 
   <main>
     <section id="tab-menu">
@@ -898,15 +902,15 @@ const UI = {
   settingsSaved:{fr:"Clé enregistrée — les photos se chargent automatiquement.",en:"Key saved — photos will load automatically."},
   settingsRemoved:{fr:"Clé retirée. Retour aux vignettes illustrées.",en:"Key removed. Back to illustrated tiles."},
   settingsLoading:{fr:"Clé enregistrée — chargement des photos en cours…",en:"Key saved — loading photos…"},
-  footer:{fr:"Menu du jour - Clement Arliaud, auto-entrepreneur (SIRET 953 500 303 00011), Six-Fours-les-Plages. Prix indiques a titre d'estimation. <a href=\"./terms-of-service.md\">CGU/CGV</a> - <a href=\"./privacy-policy.md\">Politique de confidentialite</a>- <a href=\"./mentions-legales.md\">Mentions légales</a>",en:"Menu du jour - Clement Arliaud, sole trader (SIRET 953 500 303 00011), Six-Fours-les-Plages, France. Prices shown are estimates. <a href=\"./terms-of-service.md\">Terms</a> - <a href=\"./privacy-policy.md\">Privacy policy</a> - <a href=\"./mentions-legales.md\">Legal notice</a>"},
+  footer:{fr:"Menu du jour – Clément Arliaud, auto-entrepreneur (SIRET 953 500 303 00029), Six-Fours-les-Plages. Prix indiqués à titre d'estimation. <a href=\"./terms-of-service.html\">CGU/CGV</a> · <a href=\"./privacy-policy.html\">Politique de confidentialité</a> · <a href=\"./mentions-legales.html\">Mentions légales</a>",en:"Menu du jour – Clément Arliaud, sole trader (SIRET 953 500 303 00029), Six-Fours-les-Plages, France. Prices shown are estimates. <a href=\"./terms-of-service.html\">Terms</a> · <a href=\"./privacy-policy.html\">Privacy policy</a> · <a href=\"./mentions-legales.html\">Legal notice</a>"},
   paywallTitle:{fr:"Liste de courses réservée aux abonnés",en:"Shopping list for subscribers only"},
-  paywallText:{fr:"Profite de 7 jours d'essai gratuit, puis débloque la liste de courses automatique (jour, semaine, mois) et les prix estimés pour 9,99 €/mois.",en:"Enjoy a 7-day free trial, then unlock the automatic shopping list (day, week, month) and estimated prices for $9.99/month."},
+  paywallText:{fr:"Profite de 7 jours d'essai gratuit, puis débloque la liste de courses automatique (jour, semaine, mois) et les prix estimés pour 9,99 €/mois.",en:"Enjoy a 7-day free trial, then unlock the automatic shopping list (day, week, month) and estimated prices for €9.99/month."},
   authEmailPlaceholder:{fr:"ton@email.fr",en:"you@email.com"},
   authSendBtn:{fr:"Recevoir un lien de connexion",en:"Get a sign-in link"},
-  subscribeBtn:{fr:"S'abonner — 9,99 €/mois",en:"Subscribe — $9.99/month"},
+  subscribeBtn:{fr:"S'abonner — 9,99 €/mois",en:"Subscribe — €9.99/month"},
   logoutBtn:{fr:"Se déconnecter",en:"Sign out"},
-  manageCookies:{fr:"Gerer mes cookies",en:"Manage cookies"},
-cookieBannerText:{fr:"Nous utilisons des cookies pour mesurer l'audience et personnaliser nos publicites (Meta). Tu peux accepter ou refuser ces cookies non essentiels ; l'application fonctionne sans eux.",en:"We use cookies to measure traffic and personalize our ads (Meta). You can accept or decline these non essential cookies; the app works fine without them."},
+  manageCookies:{fr:"Gérer mes cookies",en:"Manage cookies"},
+cookieBannerText:{fr:"Nous utilisons des cookies pour mesurer l'audience et personnaliser nos publicités (Meta). Tu peux accepter ou refuser ces cookies non essentiels ; l'application fonctionne sans eux.",en:"We use cookies to measure traffic and personalize our ads (Meta). You can accept or decline these non essential cookies; the app works fine without them."},
 cookieAccept:{fr:"Accepter",en:"Accept"},
 cookieDecline:{fr:"Refuser",en:"Decline"},
 };
@@ -1083,6 +1087,7 @@ async function renderPaywall(){
     // pour ne pas bloquer les tests avant que Supabase/Stripe soient prêts.
     gate.classList.add("hidden");
     content.classList.remove("hidden");
+    mdjPremium = true;
     return;
   }
 
@@ -1100,6 +1105,8 @@ async function renderPaywall(){
 
   const session = await getValidSession();
   const subscribed = await checkSubscriptionStatus(session);
+  mdjPremium = !!subscribed && !previewPaywall;
+  mdjLoggedIn = !!(session && session.access_token);
 
   if(subscribed){
     gate.classList.add("hidden");
@@ -1792,6 +1799,7 @@ async function render(){
   const key = "courses-checked-"+todayKey(now);
   checkedState = await storeGet(key) || {};
   await renderPaywall();
+  mdjApplyPremiumUI();
   await renderShoppingList();
   await renderWeekTable();
   await renderMonthTable();
@@ -1920,6 +1928,12 @@ async function renderWeekTable(){
 }
 
 async function renderMonthTable(){
+  if(!mdjPremium){
+    const wrap = document.getElementById("month-table");
+    wrap.innerHTML = mdjMonthTeaserHTML();
+    mdjBindOpenPremium(wrap);
+    return;
+  }
   const monthMenus = await getOrCreateMonthMenus();
   renderDayTable("month-table", monthMenus, "mo");
 }
@@ -2009,6 +2023,7 @@ document.querySelectorAll(".lang-toggle button").forEach(btn => {
     await renderWeekTable();
     await renderMonthTable();
     fgRender();
+    mdjApplyPremiumUI();
   });
 });
 
@@ -2057,6 +2072,8 @@ document.querySelectorAll("nav.tabs button").forEach(btn => {
     document.getElementById("tab-courses").classList.toggle("hidden", btn.dataset.tab !== "courses");
     document.getElementById("tab-frigo").classList.toggle("hidden", btn.dataset.tab !== "frigo");
     if(btn.dataset.tab === "frigo") fgRender();
+    const budgetRow = document.querySelector(".budget-row");
+    if(budgetRow) budgetRow.classList.toggle("hidden", btn.dataset.tab === "frigo");
   });
 });
 
@@ -2169,6 +2186,9 @@ document.getElementById("manage-subscription-btn").addEventListener("click", asy
 document.getElementById("logout-btn").addEventListener("click", async () => {
   await clearSession();
   await renderPaywall();
+  mdjApplyPremiumUI();
+  await renderMonthTable();
+  fgRender();
 });
 
 // Garde la session vivante : rafraîchit le jeton toutes les 25 min tant que
@@ -2267,41 +2287,41 @@ var FG_BASICS = ["sel","poivre","sel & poivre","huile","huile d'olive","eau"];
 
 var FG_TXT = {
   tab:{fr:"Frigo",en:"Fridge"},
-  profileTitle:{fr:"🍽️ Mes besoins alimentaires",en:"🍽️ My dietary needs"},
-  profileSub:{fr:"Les menus s'adaptent automatiquement : les recettes qui ne vous conviennent pas sont écartées.",en:"Menus adapt automatically: recipes that don't suit you are left out."},
+  profileTitle:{fr:"🍽️ Ce que je mange (ou pas)",en:"🍽️ My dietary needs"},
+  profileSub:{fr:"Tes menus s'adaptent automatiquement : les recettes qui ne te conviennent pas sont écartées.",en:"Menus adapt automatically: recipes that don't suit you are left out."},
   customLbl:{fr:"Autres aliments que je ne mange pas",en:"Other foods I don't eat"},
   customPh:{fr:"ex : champignons, coriandre",en:"e.g. mushrooms, coriander"},
   add:{fr:"Ajouter",en:"Add"},
-  allergyWarn:{fr:"⚠️ En cas d'allergie, vérifiez toujours les étiquettes des produits : le filtrage se base sur le nom des ingrédients et ne remplace pas un avis médical.",en:"⚠️ If you have an allergy, always check product labels: filtering is based on ingredient names and is not medical advice."},
+  allergyWarn:{fr:"⚠️ En cas d'allergie, vérifie toujours les étiquettes des produits : le filtrage se base sur le nom des ingrédients et ne remplace pas un avis médical.",en:"⚠️ If you have an allergy, always check product labels: filtering is based on ingredient names and is not medical advice."},
   pantryTitle:{fr:"🧺 Mon frigo & mes placards",en:"🧺 My fridge & cupboards"},
-  pantrySub:{fr:"Ce que vous avez déjà est retiré de la liste de courses, pour ne rien racheter ni gaspiller.",en:"What you already have is removed from the shopping list, so you don't buy twice or waste."},
+  pantrySub:{fr:"Ce que tu as déjà est retiré de ta liste de courses : tu ne rachètes rien en double et tu gaspilles moins.",en:"What you already have is removed from the shopping list, so you don't buy twice or waste."},
   pantryPh:{fr:"ex : œufs, riz, tomates, lait",en:"e.g. eggs, rice, tomatoes, milk"},
   photoBtn:{fr:"📸 Prendre en photo mon frigo / placard",en:"📸 Take a photo of my fridge / cupboard"},
-  photoHint:{fr:"L'IA reconnaît les produits et les ajoute à votre liste.",en:"AI recognises products and adds them to your list."},
-  emptyPantry:{fr:"Votre liste est vide pour l'instant.",en:"Your list is empty for now."},
+  photoHint:{fr:"L'IA reconnaît les produits et les ajoute à ta liste.",en:"AI recognises products and adds them to your list."},
+  emptyPantry:{fr:"Ta liste est vide pour l'instant.",en:"Your list is empty for now."},
   clearAll:{fr:"Tout effacer",en:"Clear all"},
   ideasTitle:{fr:"👩‍🍳 Recettes avec ce que j'ai",en:"👩‍🍳 Recipes with what I have"},
-  ideasSub:{fr:"Parmi nos recettes, celles que vous pouvez faire avec votre frigo (sel, poivre, huile supposés présents).",en:"From our recipes, the ones you can make with your fridge (salt, pepper, oil assumed)."},
-  ideasEmpty:{fr:"Ajoutez quelques produits à votre frigo pour voir des idées de recettes.",en:"Add a few items to your fridge to see recipe ideas."},
-  ideasNone:{fr:"Aucune recette de notre carte ne colle encore : essayez l'IA ci-dessous !",en:"None of our recipes match yet: try the AI below!"},
-  haveAll:{fr:"✅ Vous avez tout !",en:"✅ You have everything!"},
+  ideasSub:{fr:"Les recettes que tu peux faire avec ton frigo (sel, poivre et huile supposés présents).",en:"From our recipes, the ones you can make with your fridge (salt, pepper, oil assumed)."},
+  ideasEmpty:{fr:"Ajoute quelques produits à ton frigo pour voir des idées de recettes.",en:"Add a few items to your fridge to see recipe ideas."},
+  ideasNone:{fr:"Aucune recette de la carte ne colle encore : essaie l'IA juste en dessous !",en:"None of our recipes match yet: try the AI below!"},
+  haveAll:{fr:"✅ Tu as tout !",en:"✅ You have everything!"},
   missing:{fr:"Il manque :",en:"Missing:"},
   see:{fr:"Voir la recette",en:"See recipe"},
   hide:{fr:"Masquer",en:"Hide"},
   aiBtn:{fr:"✨ Inventer une recette avec ce que j'ai (IA)",en:"✨ Invent a recipe with what I have (AI)"},
   aiWait:{fr:"⏳ L'IA réfléchit…",en:"⏳ AI is thinking…"},
   photoWait:{fr:"⏳ Analyse de la photo…",en:"⏳ Analysing the photo…"},
-  aiNote:{fr:"Recette générée par IA : vérifiez les ingrédients selon vos allergies.",en:"AI-generated recipe: check ingredients against your allergies."},
-  needLogin:{fr:"Les fonctions IA sont réservées aux abonnés. Connectez-vous ou abonnez-vous dans l'onglet Courses.",en:"AI features are for subscribers. Log in or subscribe in the Shopping tab."},
-  goCourses:{fr:"Aller à l'onglet Courses",en:"Go to Shopping tab"},
+  aiNote:{fr:"Recette générée par IA : vérifie les ingrédients selon tes allergies.",en:"AI-generated recipe: check ingredients against your allergies."},
+  needLogin:{fr:"Les fonctions IA font partie de l'offre Premium (essai gratuit 7 jours).",en:"AI features are for subscribers. Log in or subscribe in the Shopping tab."},
+  goCourses:{fr:"Essayer gratuitement",en:"Go to Shopping tab"},
   aiOff:{fr:"Les fonctions IA arrivent très bientôt 🙂",en:"AI features are coming very soon 🙂"},
-  aiErr:{fr:"Oups, l'IA n'a pas pu répondre. Réessayez dans un instant.",en:"Oops, the AI couldn't answer. Try again in a moment."},
-  photoAdded:{fr:"produit(s) ajouté(s). Supprimez ceux qui seraient faux en touchant la ✕.",en:"item(s) added. Remove any mistakes by tapping ✕."},
-  photoNone:{fr:"Aucun produit reconnu sur la photo. Essayez avec plus de lumière.",en:"No product recognised. Try with more light."},
-  limit:{fr:"Limite d'utilisation de l'IA atteinte pour aujourd'hui. Revenez demain !",en:"Daily AI limit reached. Come back tomorrow!"},
+  aiErr:{fr:"Oups, l'IA n'a pas pu répondre. Réessaie dans un instant.",en:"Oops, the AI couldn't answer. Try again in a moment."},
+  photoAdded:{fr:"produit(s) ajouté(s). Supprime ceux qui seraient faux avec la ✕.",en:"item(s) added. Remove any mistakes by tapping ✕."},
+  photoNone:{fr:"Aucun produit reconnu sur la photo. Réessaie avec plus de lumière.",en:"No product recognised. Try with more light."},
+  limit:{fr:"Limite d'utilisation de l'IA atteinte pour aujourd'hui. Reviens demain !",en:"Daily AI limit reached. Come back tomorrow!"},
   conflict:{fr:"⚠️ Contient :",en:"⚠️ Contains:"},
-  haveBlock:{fr:"✅ Déjà dans vos placards (non compté)",en:"✅ Already in your cupboards (not counted)"},
-  needPantryForAi:{fr:"Ajoutez d'abord quelques produits à votre frigo.",en:"First add a few items to your fridge."},
+  haveBlock:{fr:"✅ Déjà dans tes placards (non compté)",en:"✅ Already in your cupboards (not counted)"},
+  needPantryForAi:{fr:"Ajoute d'abord quelques produits à ton frigo.",en:"First add a few items to your fridge."},
   ingredients:{fr:"Ingrédients",en:"Ingredients"},
   steps:{fr:"Préparation",en:"Method"},
   servingsFor:{fr:"pour",en:"for"},
@@ -2417,7 +2437,7 @@ function fgInPantry(name){
     const P = fgSingular(item);
     if(!P) return false;
     if(A === P) return true;
-    if(A.startsWith(P+" ") && !A.slice(P.length).includes(" de ")) return true;
+    if(A.startsWith(P+" ") && !A.slice(P.length).includes(" de ") && !/ (concassee|fume|sec|seche|en boite)$/.test(A)) return true;
     if(P.startsWith(A+" ")) return true;
     return false;
   });
@@ -2474,7 +2494,7 @@ async function fgCallAI(payload){
   }catch(e){ return {error:"err"}; }
 }
 function fgErrorMsg(code){
-  if(code === "login") return `${fgT('needLogin')} <button class="fg-link" data-fg-go-courses>${fgT('goCourses')}</button>`;
+  if(code === "login") return `${fgT('needLogin')} <button class="fg-link" data-mdj-open-premium>${fgT('goCourses')}</button>`;
   if(code === "limit") return fgT('limit');
   if(code === "off") return fgT('aiOff');
   return fgT('aiErr');
@@ -2527,7 +2547,29 @@ function fgRenderAiRecipe(){
       <p class="fg-note">${fgT('aiNote')}</p>
     </div>`;
 }
+function fgRenderDietLink(){
+  const cards = document.getElementById("meal-cards");
+  if(!cards) return;
+  let link = document.getElementById("fg-diet-link");
+  if(!link){
+    link = document.createElement("button");
+    link.id = "fg-diet-link";
+    link.className = "fg-diet-link";
+    cards.insertAdjacentElement("afterend", link);
+    link.addEventListener("click", () => {
+      const tab = document.querySelector('[data-tab="frigo"]');
+      if(tab) tab.click();
+      setTimeout(() => { const el = document.getElementById("fg-profile-card"); if(el && el.scrollIntoView) el.scrollIntoView({behavior:"smooth", block:"start"}); }, 50);
+    });
+  }
+  const p = fgProfile();
+  const labels = p.ex.map(id => { const r = FG_RULES.find(x => x.id === id); return r ? (fgLang()==="fr"?r.fr:r.en) : id; }).concat(p.custom.map(c => (fgLang()==="fr"?"Sans ":"No ")+c));
+  link.innerHTML = labels.length
+    ? `✅ ${fgLang()==="fr"?"Menus adaptés":"Menus adapted"} : ${labels.map(fgEsc).join(", ")} · <u>${fgLang()==="fr"?"modifier":"edit"}</u>`
+    : `🥜 ${fgLang()==="fr"?"Allergie, régime, pas de porc ? <u>Adapte tes menus</u>":"Allergy, diet, no pork? <u>Adapt your menus</u>"}`;
+}
 function fgRender(){
+  fgRenderDietLink();
   const root = document.getElementById("fg-root");
   const tabBtn = document.querySelector('[data-tab="frigo"]');
   if(tabBtn) tabBtn.textContent = fgT('tab');
@@ -2537,7 +2579,7 @@ function fgRender(){
   const sugg = fgSuggestions();
 
   root.innerHTML = `
-    <div class="fg-card">
+    <div class="fg-card fg-card-profile" id="fg-profile-card">
       <h2>${fgT('profileTitle')}</h2>
       <p class="fg-sub">${fgT('profileSub')}</p>
       <div class="fg-chips">
@@ -2555,8 +2597,8 @@ function fgRender(){
     <div class="fg-card">
       <h2>${fgT('pantryTitle')}</h2>
       <p class="fg-sub">${fgT('pantrySub')}</p>
-      <label class="fg-photo-btn">
-        ${fgT('photoBtn')}
+      <label class="fg-photo-btn" id="fg-photo-label">
+        ${fgT('photoBtn')}${mdjPremium?"":` <span class="fg-premium">${mdjT('badge')}</span>`}
         <input type="file" id="fg-photo-input" accept="image/*" capture="environment" hidden>
       </label>
       <p class="fg-hint">${fgT('photoHint')}</p>
@@ -2595,7 +2637,7 @@ function fgRender(){
               </div>
             </div>`).join(""))}
       </div>
-      <button class="fg-ai-btn" id="fg-ai-btn">${fgT('aiBtn')}</button>
+      <button class="fg-ai-btn" id="fg-ai-btn">${fgT('aiBtn')}${mdjPremium?"":` <span class="fg-premium">${mdjT('badge')}</span>`}</button>
       <div id="fg-ai-status" class="fg-status hidden"></div>
       <div id="fg-ai-result"></div>
     </div>
@@ -2656,7 +2698,7 @@ function fgBind(root){
   }));
   const clear = document.getElementById("fg-clear");
   if(clear) clear.addEventListener("click", async () => {
-    if(!confirm(fgLang()==="fr" ? "Vider toute la liste de votre frigo ?" : "Clear your whole fridge list?")) return;
+    if(!confirm(fgLang()==="fr" ? "Vider toute la liste de ton frigo ?" : "Clear your whole fridge list?")) return;
     fgSetPantry([]);
     await fgAfterPantryChange();
   });
@@ -2667,6 +2709,9 @@ function fgBind(root){
     btn.textContent = hidden ? fgT('see') : fgT('hide');
   }));
 
+  document.getElementById("fg-photo-label").addEventListener("click", e => {
+    if(!mdjPremium){ e.preventDefault(); mdjOpenPremium(); }
+  });
   document.getElementById("fg-photo-input").addEventListener("change", async e => {
     const file = e.target.files && e.target.files[0];
     if(!file || fgBusy) return;
@@ -2690,6 +2735,7 @@ function fgBind(root){
     const st = document.getElementById("fg-ai-status");
     const show = html => { st.innerHTML = html||""; st.classList.toggle("hidden", !html); };
     if(fgBusy) return;
+    if(!mdjPremium){ mdjOpenPremium(); return; }
     if(!fgPantry().length){ show(fgT('needPantryForAi')); return; }
     fgBusy = true;
     show(fgT('aiWait'));
@@ -2704,17 +2750,14 @@ function fgBind(root){
     if(box && box.scrollIntoView) box.scrollIntoView({behavior:"smooth", block:"start"});
   });
 }
-function fgBindGoCourses(){
-  document.querySelectorAll("[data-fg-go-courses]").forEach(b => b.addEventListener("click", () => {
-    const tab = document.querySelector('[data-tab="courses"]');
-    if(tab) tab.click();
-    window.scrollTo({top:0, behavior:"smooth"});
-  }));
-}
+function fgBindGoCourses(){ mdjBindOpenPremium(document); }
 
 function fgInjectStyles(){
   if(document.getElementById("fg-styles")) return;
   const css = `
+  #fg-root{display:flex;flex-direction:column;}
+  .fg-card-profile{order:3;}
+  .fg-diet-link{display:block;width:100%;margin:4px 0 14px;padding:12px 14px;border-radius:12px;border:1px dashed var(--chalk-line);background:transparent;color:var(--chalk-text);font-family:inherit;font-size:13.5px;text-align:left;cursor:pointer;line-height:1.4;}
   .fg-card{background:var(--chalk-bg-2);border:1px solid var(--chalk-line);border-radius:var(--radius);padding:16px;margin-bottom:16px;}
   .fg-card h2{font-size:18px;margin:0 0 4px;}
   .fg-card h3{font-size:17px;margin:0 0 4px;}
@@ -2726,7 +2769,7 @@ function fgInjectStyles(){
   .fg-note{font-size:12px;color:rgba(245,243,238,0.6);margin:12px 0 0;}
   .fg-lbl{display:block;font-size:13px;font-weight:600;margin:14px 0 6px;}
   .fg-chips{display:flex;flex-wrap:wrap;gap:8px;}
-  .fg-chip{font-family:inherit;font-size:13px;padding:8px 12px;border-radius:999px;border:1px solid var(--chalk-line);background:transparent;color:var(--chalk-text);cursor:pointer;}
+  .fg-chip{font-family:inherit;font-size:12.5px;padding:7px 10px;border-radius:999px;border:1px solid var(--chalk-line);background:transparent;color:var(--chalk-text);cursor:pointer;}
   .fg-chip.on{background:var(--courgette);border-color:var(--courgette);font-weight:600;}
   .fg-row{display:flex;gap:8px;}
   .fg-row input{flex:1;min-width:0;font-family:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--chalk-line);background:var(--chalk-bg);color:var(--chalk-text);}
@@ -2756,7 +2799,200 @@ function fgInjectStyles(){
   document.head.appendChild(style);
 }
 
+/* ===================================================================
+   GRATUIT / PREMIUM + accueil des nouveaux visiteurs
+   Gratuit : menu du jour, semaine, Sport/Grossesse, onglet Frigo (profil,
+             liste du frigo, recettes de la carte).
+   Premium (7 jours gratuits sans carte, puis 9,99 €/mois) : liste de
+             courses + prix + anti-gaspi, menu du mois, fonctions IA.
+   =================================================================== */
+var mdjPremium = false;
+var mdjLoggedIn = false;
+var MDJ_HERO_KEY = "mdj-hero-ferme";
+
+var MDJ_TXT = {
+  heroTitle:{fr:"Fini le « on mange quoi ce soir ? »",en:"No more “what's for dinner?”"},
+  heroB1:{fr:"🍽️ 3 repas par jour, prêts à cuisiner",en:"🍽️ 3 meals a day, ready to cook"},
+  heroB2:{fr:"🛒 La liste de courses se fait toute seule",en:"🛒 Your shopping list writes itself"},
+  heroB3:{fr:"♻️ Tu cuisines ce qu'il y a dans ton frigo",en:"♻️ Cook what's already in your fridge"},
+  heroCta:{fr:"Essayer 7 jours gratuits",en:"Try 7 days free"},
+  heroSub:{fr:"Sans carte bancaire · juste ton email",en:"No credit card · just your email"},
+  monthTitle:{fr:"Ton mois de repas, planifié d'un coup",en:"Your whole month of meals, planned at once"},
+  monthText:{fr:"Le menu du mois fait partie de Premium, avec la liste de courses automatique et les fonctions IA.",en:"The monthly menu is part of Premium, with the automatic shopping list and AI features."},
+  premiumTitle:{fr:"Passe à Premium",en:"Go Premium"},
+  premiumText:{fr:"7 jours gratuits, sans carte bancaire. Ensuite 9,99 €/mois, sans engagement.",en:"7 days free, no credit card. Then €9.99/month, cancel anytime."},
+  b1:{fr:"🛒 Liste de courses automatique, rangée par rayon, avec les prix",en:"🛒 Automatic shopping list, sorted by aisle, with prices"},
+  b2:{fr:"♻️ Ce que tu as déjà est retiré de la liste",en:"♻️ What you already have is removed from the list"},
+  b3:{fr:"📸 Photo du frigo : l'IA reconnaît tes produits",en:"📸 Fridge photo: AI recognises your products"},
+  b4:{fr:"✨ Recettes inventées avec ce que tu as",en:"✨ Recipes invented from what you have"},
+  b5:{fr:"📅 Menu du mois complet",en:"📅 Full monthly menu"},
+  authHint:{fr:"Pas de mot de passe : on t'envoie un lien par email.",en:"No password: we email you a sign-in link."},
+  authBtn:{fr:"Recevoir mon lien d'accès",en:"Get my access link"},
+  premiumActive:{fr:"⭐ Premium actif",en:"⭐ Premium active"},
+  manage:{fr:"Gérer mon abonnement",en:"Manage subscription"},
+  logout:{fr:"Se déconnecter",en:"Sign out"},
+  badge:{fr:"Premium",en:"Premium"},
+};
+function mdjT(k){ return MDJ_TXT[k][(typeof lang!=="undefined" && lang==="en") ? "en" : "fr"]; }
+
+function mdjOpenPremium(){
+  const tab = document.querySelector('[data-tab="courses"]');
+  if(tab) tab.click();
+  const gate = document.getElementById("paywall-gate");
+  if(gate && gate.scrollIntoView) gate.scrollIntoView({behavior:"smooth", block:"start"});
+  const input = document.getElementById("auth-email-input");
+  if(input && !input.closest(".hidden")) setTimeout(() => input.focus(), 400);
+}
+
+function mdjRenderHero(){
+  let hero = document.getElementById("mdj-hero");
+  const closed = (() => { try{ return localStorage.getItem(MDJ_HERO_KEY) === "1"; }catch(e){ return false; } })();
+  if(mdjPremium || closed){ if(hero) hero.remove(); return; }
+  if(!hero){
+    hero = document.createElement("section");
+    hero.id = "mdj-hero";
+    hero.className = "mdj-hero";
+  }
+  // Juste sous le titre, avant les boutons Sport / Grossesse
+  const anchor = document.querySelector(".sg-trigger") || document.querySelector("nav.tabs");
+  if(anchor && anchor.parentNode && hero.nextSibling !== anchor) anchor.parentNode.insertBefore(hero, anchor);
+  hero.innerHTML = `
+    <button class="mdj-hero-close" aria-label="Fermer">✕</button>
+    <h2>${mdjT('heroTitle')}</h2>
+    <ul>
+      <li>${mdjT('heroB1')}</li>
+      <li>${mdjT('heroB2')}</li>
+      <li>${mdjT('heroB3')}</li>
+    </ul>
+    <button class="mdj-cta">${mdjT('heroCta')}</button>
+    <p class="mdj-hero-sub">${mdjT('heroSub')}</p>`;
+  hero.querySelector(".mdj-cta").addEventListener("click", mdjOpenPremium);
+  hero.querySelector(".mdj-hero-close").addEventListener("click", () => {
+    try{ localStorage.setItem(MDJ_HERO_KEY, "1"); }catch(e){}
+    hero.remove();
+  });
+}
+
+function mdjMonthTeaserHTML(){
+  return `
+    <div class="mdj-teaser">
+      <div class="mdj-teaser-icon">⭐</div>
+      <h3>${mdjT('monthTitle')}</h3>
+      <p>${mdjT('monthText')}</p>
+      <button class="mdj-cta" data-mdj-open-premium>${mdjT('heroCta')}</button>
+      <p class="mdj-hero-sub">${mdjT('heroSub')}</p>
+    </div>`;
+}
+function mdjBindOpenPremium(root){
+  (root||document).querySelectorAll("[data-mdj-open-premium]").forEach(b => {
+    if(b.dataset.mdjBound) return;
+    b.dataset.mdjBound = "1";
+    b.addEventListener("click", mdjOpenPremium);
+  });
+}
+
+function mdjRenderPaywallExtras(){
+  const gate = document.getElementById("paywall-gate");
+  if(!gate) return;
+  document.getElementById("paywall-title").textContent = mdjT('premiumTitle');
+  const icon = gate.querySelector(".paywall-icon");
+  if(icon) icon.textContent = "⭐";
+  document.getElementById("paywall-text").textContent = mdjT('premiumText');
+  document.getElementById("auth-send-btn").textContent = mdjT('authBtn');
+  let list = document.getElementById("mdj-benefits");
+  if(!list){
+    list = document.createElement("ul");
+    list.id = "mdj-benefits";
+    list.className = "mdj-benefits";
+    document.getElementById("paywall-text").insertAdjacentElement("afterend", list);
+  }
+  list.innerHTML = ["b1","b2","b3","b4","b5"].map(k => `<li>${mdjT(k)}</li>`).join("");
+  let hint = document.getElementById("mdj-auth-hint");
+  if(!hint){
+    hint = document.createElement("p");
+    hint.id = "mdj-auth-hint";
+    hint.className = "mdj-auth-hint";
+    document.getElementById("auth-form").appendChild(hint);
+  }
+  hint.textContent = mdjT('authHint');
+
+  // Barre compte pour les abonnés (sinon ils n'ont aucun accès à
+  // "Gérer mon abonnement" ni à la déconnexion).
+  const content = document.getElementById("courses-content");
+  let bar = document.getElementById("mdj-account-bar");
+  if(!bar && content){
+    bar = document.createElement("div");
+    bar.id = "mdj-account-bar";
+    bar.className = "mdj-account-bar";
+    content.appendChild(bar);
+  }
+  if(bar){
+    if(mdjPremium && mdjLoggedIn){
+      bar.innerHTML = `<span>${mdjT('premiumActive')}</span>
+        <button data-mdj-manage>${mdjT('manage')}</button>
+        <button data-mdj-logout>${mdjT('logout')}</button>`;
+      bar.querySelector("[data-mdj-manage]").addEventListener("click", () => document.getElementById("manage-subscription-btn").click());
+      bar.querySelector("[data-mdj-logout]").addEventListener("click", () => document.getElementById("logout-btn").click());
+      bar.classList.remove("hidden");
+    } else {
+      bar.innerHTML = "";
+      bar.classList.add("hidden");
+    }
+  }
+}
+
+function mdjApplyPremiumUI(){
+  ["courses","mois"].forEach(tab => {
+    const btn = document.querySelector(`[data-tab="${tab}"]`);
+    if(btn) btn.classList.toggle("premium-tab", !mdjPremium);
+  });
+  mdjRenderHero();
+  mdjRenderPaywallExtras();
+}
+
+function mdjInjectStyles(){
+  if(document.getElementById("mdj-styles")) return;
+  const css = `
+  /* onglets collants, lisibles en défilant */
+  nav.tabs{position:sticky;top:0;z-index:30;background:rgba(43,46,40,0.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding-bottom:2px;border-bottom:1px solid var(--chalk-line);}
+  nav.tabs button{font-size:13.5px;position:relative;}
+  nav.tabs button.premium-tab::after{content:"⭐";font-size:9px;position:absolute;top:4px;right:2px;}
+  .meal-card{box-shadow:0 6px 18px rgba(0,0,0,0.25);transition:transform .15s ease;}
+  .meal-card:hover{transform:translateY(-2px);}
+  .mdj-hero{position:relative;margin:16px 20px 4px;padding:20px 18px 16px;border-radius:18px;
+    background:linear-gradient(135deg,rgba(193,80,46,0.95),rgba(216,169,59,0.92));color:#fff;
+    box-shadow:0 10px 26px rgba(0,0,0,0.3);}
+  .mdj-hero h2{font-family:'Caveat',cursive;font-size:30px;line-height:1.2;margin:0 28px 10px 0;}
+  .mdj-hero ul{list-style:none;margin:0 0 14px;padding:0;font-size:14.5px;line-height:1.7;font-weight:500;}
+  .mdj-hero-close{position:absolute;top:10px;right:10px;border:none;background:rgba(0,0,0,0.18);color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:12px;}
+  .mdj-cta{display:block;width:100%;padding:14px;border-radius:14px;border:none;cursor:pointer;
+    font-family:inherit;font-weight:700;font-size:16px;background:#fff;color:#C1502E;box-shadow:0 4px 12px rgba(0,0,0,0.15);}
+  .mdj-hero-sub{font-size:12.5px;text-align:center;margin:8px 0 0;opacity:0.9;}
+  .mdj-teaser{text-align:center;padding:30px 20px;border-radius:18px;background:var(--chalk-bg-2);border:1px solid var(--miel);}
+  .mdj-teaser-icon{font-size:34px;}
+  .mdj-teaser h3{font-family:'Caveat',cursive;font-size:28px;margin:6px 0 8px;}
+  .mdj-teaser p{font-size:14px;color:rgba(245,243,238,0.75);margin:0 0 16px;}
+  .mdj-teaser .mdj-cta{background:var(--tomate);color:#fff;}
+  .mdj-teaser .mdj-hero-sub{color:rgba(245,243,238,0.6);}
+  .mdj-benefits{list-style:none;padding:0;margin:0 auto 20px;max-width:330px;text-align:left;font-size:14px;line-height:1.5;}
+  .mdj-benefits li{padding:7px 0;border-bottom:1px dashed var(--chalk-line);}
+  .mdj-benefits li:last-child{border-bottom:none;}
+  .mdj-auth-hint{font-size:12px;color:rgba(245,243,238,0.55);margin:2px 0 0;}
+  #auth-send-btn{background:var(--tomate) !important;color:#fff !important;font-size:15px !important;padding:13px !important;border-radius:12px !important;}
+  .mdj-account-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-top:16px;font-size:13px;}
+  .mdj-account-bar span{color:var(--miel);font-weight:600;}
+  .mdj-account-bar button{border:none;background:none;color:rgba(245,243,238,0.6);text-decoration:underline;cursor:pointer;font-family:inherit;font-size:13px;}
+  .fg-photo-btn .fg-premium{background:#2B2E28;color:var(--miel);}
+  .fg-premium{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--miel);color:#2B2E28;vertical-align:middle;}
+  `;
+  const style = document.createElement("style");
+  style.id = "mdj-styles";
+  style.textContent = css;
+  document.head.appendChild(style);
+}
+
 fgInjectStyles();
+mdjInjectStyles();
 initCookieBanner();render();
 </script>
 <!-- Vercel Web Analytics : mesure des vues et visiteurs, sans cookies -->
@@ -3112,7 +3348,7 @@ const GROSSESSE_RECIPES = [
 ];
 
 /* ---------------- Textes ---------------- */
-const SG_MEAL_LABEL = {matin:{fr:"Matin",en:"Morning"},midi:{fr:"Midi",en:"Lunch"},soir:{fr:"Soir",en:"Dinner"}};
+const SG_MEAL_LABEL = {matin:{fr:"Petit-déjeuner",en:"Breakfast"},midi:{fr:"Déjeuner",en:"Lunch"},soir:{fr:"Dîner",en:"Dinner"}};
 const SG_TXT = {
   title:{sport:{fr:"🥗 Sport / Diète",en:"🥗 Sport / Diet"},grossesse:{fr:"🤰 Grossesse",en:"🤰 Pregnancy"}},
   disclaimerSport:{fr:"Recettes riches en protéines à titre indicatif. Adapte les quantités à ton objectif et à tes besoins.",en:"High-protein recipes, indicative only. Adjust quantities to your goals and needs."},
@@ -3144,8 +3380,8 @@ const SG_TXT = {
   persons:{fr:"personnes",en:"people"},
   forServings:{fr:"pour",en:"for"},
   paywallTitle:{fr:"Liste de courses réservée aux abonnés",en:"Shopping list for subscribers only"},
-  paywallText:{fr:"Débloque la liste de courses de ce mode avec le même abonnement que le plan standard (7 jours d'essai gratuit, puis 9,99 €/mois).",en:"Unlock this mode's shopping list with the same subscription as the standard plan (7-day free trial, then $9.99/month)."},
-  subscribeBtn:{fr:"S'abonner — 9,99 €/mois",en:"Subscribe — $9.99/month"},
+  paywallText:{fr:"Débloque la liste de courses de ce mode avec le même abonnement que le plan standard (7 jours d'essai gratuit, puis 9,99 €/mois).",en:"Unlock this mode's shopping list with the same subscription as the standard plan (7-day free trial, then €9.99/month)."},
+  subscribeBtn:{fr:"S'abonner — 9,99 €/mois",en:"Subscribe — €9.99/month"},
   loginFirst:{fr:"Connecte-toi d'abord depuis l'onglet Courses du menu standard, puis reviens ici.",en:"Log in first from the Shopping tab on the standard menu, then come back here."},
   checkingAccess:{fr:"Vérification de ton abonnement…",en:"Checking your subscription…"},
 };
@@ -3750,6 +3986,7 @@ function sgInjectTrigger(){
 
 sgInjectStyles();
 sgInjectTrigger();
+if(typeof mdjRenderHero === "function" && document.getElementById("mdj-hero")) mdjRenderHero();
 
 })();
 

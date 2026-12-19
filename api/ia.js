@@ -126,7 +126,10 @@ async function analysePhoto(body) {
     ],
     600
   );
-  return { items: cleanList(out.items, 40, 50) };
+  // Filet de sécurité : on retire ce qui n'est clairement pas alimentaire,
+  // même si l'IA l'a laissé passer.
+  const NON_FOOD = /m[ée]dicament|comprim[ée]|g[ée]lule|pastille|alginate|parac[ée]tamol|ibuprof|doliprane|gaviscon|vitamine|compl[ée]ment|savon|lessive|vaisselle|[ée]ponge|shampo|dentifrice|cosm[ée]tique|cr[èe]me (solaire|hydratante)|\bpiles?\b|sac poubelle|essuie|papier toilette|nettoyant|javel|d[ée]tergent|insecticide/i;
+  return { items: cleanList(out.items, 40, 50).filter((x) => !NON_FOOD.test(x)) };
 }
 
 async function inventerRecette(body) {

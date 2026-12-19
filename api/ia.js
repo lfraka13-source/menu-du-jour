@@ -138,6 +138,7 @@ async function inventerRecette(body) {
   const exclusions = cleanList(profil.exclusions, 15, 60);
   const custom = cleanList(profil.custom, 20, 40);
   const personnes = Math.min(12, Math.max(1, Number(body.personnes) || 2));
+  const eviter = cleanList(body.eviter, 10, 120);
   const fr = body.lang !== "en";
 
   const contraintes = [...exclusions, ...custom.map((c) => `ne contient pas : ${c}`)];
@@ -154,7 +155,8 @@ async function inventerRecette(body) {
   const text =
     `Ingrédients disponibles : ${ingredients.join(", ")}.\n` +
     `Nombre de personnes : ${personnes}.\n` +
-    `Contraintes alimentaires : ${contraintes.length ? contraintes.join(" ; ") : "aucune"}.`;
+    `Contraintes alimentaires : ${contraintes.length ? contraintes.join(" ; ") : "aucune"}.` +
+    (eviter.length ? `\nPropose une recette différente de celles-ci : ${eviter.join(" ; ")}.` : "");
   const out = await askClaude(system, [{ type: "text", text }], 1500);
 
   const recipe = {

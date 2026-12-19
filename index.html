@@ -2256,6 +2256,7 @@ document.getElementById("cookie-manage-link").addEventListener("click", (e) => {
    =================================================================== */
 var FG_PROFILE_KEY = "fg-profil";
 var FG_PANTRY_KEY = "fg-garde-manger";
+var FG_HIDDEN_KEY = "fg-recettes-masquees";
 var FG_IA_ENDPOINT = "/api/ia";
 var fgProfileCache = null;
 var fgPantryCache = null;
@@ -2467,11 +2468,13 @@ function fgSplitInput(text){ return String(text||"").split(/[,;\n]+/).map(s => s
 
 /* ---------- recettes avec ce que j'ai (sans IA) ---------- */
 function fgIsBasic(name){ const n = fgNorm(name); return FG_BASICS.includes(n); }
+function fgHidden(){ const h = fgLoad(FG_HIDDEN_KEY, []); return Array.isArray(h) ? h : []; }
 function fgSuggestions(){
   if(!fgPantry().length) return [];
+  const hidden = fgHidden();
   const scored = [];
   RECIPES.forEach(r => {
-    if(!fgAllowed(r)) return;
+    if(!fgAllowed(r) || hidden.includes(r.id)) return;
     const needed = r.ingredients.filter(i => !fgIsBasic(i.n));
     if(!needed.length) return;
     const have = needed.filter(i => fgInPantry(i.n));
@@ -2637,7 +2640,10 @@ function fgRender(){
                   <div class="fg-meta">⏱ ${fgEsc(s.recipe.temps)} · ${s.missing.length ? `${fgT('missing')} ${s.missing.map(m => fgEsc(displayIngName(m))).join(", ")}` : fgT('haveAll')}</div>
                 </div>
               </div>
-              <button class="fg-link" data-fg-toggle="${s.recipe.id}">${fgT('see')}</button>
+              <div class="fg-idea-actions">
+                <button class="fg-link" data-fg-toggle="${s.recipe.id}">${fgT('see')}</button>
+                <button class="fg-hide" data-fg-hide="${s.recipe.id}">✕ ${fgLang()==="fr"?"Pas pour moi":"Not for me"}</button>
+              </div>
               <div class="fg-idea-body hidden" id="fg-body-${s.recipe.id}">
                 <h4>${fgT('ingredients')} (${servings} ${fgLang()==="fr"?"pers.":"servings"})</h4>
                 <ul>${s.recipe.ingredients.map(i => `<li>• ${formatIngredientLine(i)}${(!fgIsBasic(i.n) && !fgInPantry(i.n))?` <em class="fg-miss">(${fgLang()==="fr"?"à acheter":"to buy"})</em>`:""}</li>`).join("")}</ul>
@@ -2646,6 +2652,7 @@ function fgRender(){
               </div>
             </div>`).join(""))}
       </div>
+      ${fgHidden().length ? `<button class="fg-link" id="fg-unhide">${fgLang()==="fr"?"Réafficher les recettes masquées":"Show hidden recipes"} (${fgHidden().length})</button>` : ""}
       <button class="fg-ai-btn" id="fg-ai-btn">${fgT('aiBtn')}${mdjPremium?"":` <span class="fg-premium">${mdjT('badge')}</span>`}</button>
       <div id="fg-ai-status" class="fg-status hidden"></div>
       <div id="fg-ai-result"></div>
@@ -2712,6 +2719,14 @@ function fgBind(root){
     await fgAfterPantryChange();
   });
 
+  root.querySelectorAll("[data-fg-hide]").forEach(btn => btn.addEventListener("click", () => {
+    const h = fgHidden();
+    if(!h.includes(btn.dataset.fgHide)) h.push(btn.dataset.fgHide);
+    fgSave(FG_HIDDEN_KEY, h);
+    fgRender();
+  }));
+  const unhide = document.getElementById("fg-unhide");
+  if(unhide) unhide.addEventListener("click", () => { fgSave(FG_HIDDEN_KEY, []); fgRender(); });
   root.querySelectorAll("[data-fg-toggle]").forEach(btn => btn.addEventListener("click", () => {
     const body = document.getElementById("fg-body-"+btn.dataset.fgToggle);
     const hidden = body.classList.toggle("hidden");
@@ -2794,6 +2809,8 @@ function fgInjectStyles(){
   .fg-idea{border:1px solid var(--chalk-line);border-radius:12px;padding:10px 12px;}
   .fg-idea-head{display:flex;gap:10px;align-items:center;}
   .fg-emoji{font-size:26px;}
+  .fg-idea-actions{display:flex;justify-content:space-between;align-items:center;margin-top:4px;}
+  .fg-hide{border:1px solid var(--chalk-line);background:transparent;color:rgba(245,243,238,0.7);font-family:inherit;font-size:12.5px;padding:5px 10px;border-radius:999px;cursor:pointer;}
   .fg-meta{font-size:12.5px;color:rgba(245,243,238,0.7);margin-top:2px;}
   .fg-miss{color:var(--miel);font-style:normal;font-size:12px;}
   .fg-ai-btn{display:block;width:100%;margin-top:14px;font-family:inherit;font-weight:600;font-size:15px;padding:13px;border-radius:12px;border:1px dashed var(--miel);background:rgba(216,169,59,0.12);color:var(--chalk-text);cursor:pointer;}

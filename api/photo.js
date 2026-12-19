@@ -2,6 +2,7 @@
 // Renvoie une photo de plat pour une recherche, avec le crédit du photographe.
 // Sources, dans l'ordre :
 //   1. Pexels (si PEXELS_API_KEY est renseignée dans Vercel — facultatif)
+//   1 bis. Unsplash (si UNSPLASH_ACCESS_KEY est renseignée — photos pro, recommandé)
 //   2. Openverse (photos sous licence libre autorisant l'usage commercial, sans clé)
 //   3. Wikimedia Commons (photos libres, sans clé)
 // La réponse est mise en cache 30 jours par le CDN de Vercel : une même
@@ -21,6 +22,28 @@ async function fromPexels(q, fr) {
   if (!r.ok) return null;
   const p = ((await r.json()).photos || [])[0];
   return p ? { src: p.src.large || p.src.medium, by: p.photographer, source: "Pexels", link: p.url } : null;
+}
+
+async function fromUnsplash(q) {
+  const key = process.env.UNSPLASH_ACCESS_KEY;
+  if (!key) return null;
+  const url = "https://api.unsplash.com/search/photos?per_page=3&orientation=landscape&content_filter=high&query=" +
+    encodeURIComponent(q);
+  const r = await fetch(url, { headers: { Authorization: "Client-ID " + key, "Accept-Version": "v1" } });
+  if (!r.ok) return null;
+  const p = ((await r.json()).results || [])[0];
+  if (!p) return null;
+  // Règle Unsplash : signaler l'utilisation de la photo
+  if (p.links && p.links.download_location) {
+    fetch(p.links.download_location, { headers: { Authorization: "Client-ID " + key } }).catch(() => {});
+  }
+  const utm = "?utm_source=menu_du_jour&utm_medium=referral";
+  return {
+    src: p.urls.raw + "&w=900&h=560&fit=crop&q=75&auto=format",
+    by: p.user && p.user.name,
+    source: "Unsplash",
+    link: (p.user && p.user.links && p.user.links.html ? p.user.links.html : "https://unsplash.com") + utm,
+  };
 }
 
 async function fromOpenverse(q) {
@@ -77,7 +100,7 @@ export default async function handler(req, res) {
   const queries = [q];
   for (let n = Math.min(words.length - 1, 3); n >= 2; n--) queries.push(words.slice(0, n).join(" "));
   for (const query of [...new Set(queries)]) {
-    for (const provider of [() => fromPexels(query, fr), () => fromOpenverse(query), () => fromCommons(query + " food")]) {
+    for (const provider of [() => fromPexels(query, fr), () => fromUnsplash(query), () => fromOpenverse(query), () => fromCommons(query + " food")]) {
       try {
         const photo = await provider();
         if (photo && photo.src) {

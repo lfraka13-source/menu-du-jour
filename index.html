@@ -566,6 +566,7 @@
     <button data-tab="semaine">Semaine</button>
     <button data-tab="mois">Mois</button>
     <button data-tab="courses">Courses</button>
+    <button data-tab="frigo">Frigo</button>
   </nav><div class="scope-toggle" id="budget-toggle"><button data-budget="bas">Petit prix</button><button data-budget="moyen">Confort</button><button class="active" data-budget="mixte">Mixte</button></div>
 
   <main>
@@ -590,6 +591,10 @@
 
     <section id="tab-mois" class="hidden">
       <div class="week-table month-view" id="month-table"></div>
+    </section>
+
+    <section id="tab-frigo" class="hidden">
+      <div id="fg-root"></div>
     </section>
 
     <section id="tab-courses" class="hidden">
@@ -1174,7 +1179,7 @@ async function getOrCreateTodayMenu(forceRegen){
 
   const chosen = {};
   ["matin","midi","soir"].forEach(meal => {
-    let pool = RECIPES.filter(r => r.meal === meal && (budgetPref === "mixte" || r.budget === budgetPref)); if(pool.length === 0) pool = RECIPES.filter(r => r.meal === meal);
+    let pool = fgPool(meal, null);
     let candidates = pool.filter(r => !recentIds.has(r.id));
     if(candidates.length === 0) candidates = pool;
     const pick = candidates[Math.floor(Math.random()*candidates.length)];
@@ -1530,7 +1535,7 @@ async function getOrCreateMenuForDate(date){
 
   const chosen = {};
   ["matin","midi","soir"].forEach(meal => {
-    let pool = RECIPES.filter(r => r.meal === meal && (budgetPref === "mixte" || r.budget === budgetPref)); if(pool.length === 0) pool = RECIPES.filter(r => r.meal === meal);
+    let pool = fgPool(meal, null);
     let candidates = pool.filter(r => !recentIds.has(r.id));
     if(candidates.length === 0) candidates = pool;
     const pick = candidates[Math.floor(Math.random()*candidates.length)];
@@ -1790,6 +1795,7 @@ async function render(){
   await renderShoppingList();
   await renderWeekTable();
   await renderMonthTable();
+  fgRender();
 }
 
 function renderMealCards(){
@@ -1804,6 +1810,7 @@ function renderMealCards(){
       ${photoTileHTML(recipe)}
       <h2>${dishName(recipe)}</h2>
       <div class="meta">⏱ ${recipe.temps} · 🔥 ${recipe.kcal} kcal<span class="kcal-note" title="${t('kcalDisclaimer')}"> (?)</span> · ${t('forServings')} ${servings} ${servings>1?t('persons'):t('person')}</div>
+      ${fgWarnHTML(recipe)}
       <button class="toggle-btn" data-id="${recipe.id}">${t('seeRecipe')}</button>    <button class="replace-btn" data-meal="${meal}">${t('replace')}</button>
       <div class="sel-row">${selectionCheckboxHTML(todayKey(new Date()), meal)}</div>
       <div class="expand hidden" id="expand-${recipe.id}">
@@ -1835,6 +1842,7 @@ function renderMealCards(){
 function recipeExpandHTML(recipe, dateKey, meal){
   return `
     ${photoTileHTML(recipe, "small")}
+    ${fgWarnHTML(recipe)}
     <div class="exp-meta">⏱ ${recipe.temps} · 🔥 ${recipe.kcal} kcal<span class="kcal-note" title="${t('kcalDisclaimer')}"> (?)</span> · ${t('forServings')} ${servings} ${servings>1?t('persons'):t('person')}</div>
     <h4>${t('ingredients')}</h4>
     <ul>${recipe.ingredients.map(i => `<li>• ${formatIngredientLine(i)}</li>`).join("")}</ul>
@@ -1847,7 +1855,7 @@ function recipeExpandHTML(recipe, dateKey, meal){
 async function replaceRecipe(dateKey, meal){
   let history = await storeGet("historique-menus") || {};
   const currentId = history[dateKey] ? history[dateKey][meal] : null;
-  let pool = RECIPES.filter(r => r.meal === meal && r.id !== currentId && (budgetPref === "mixte" || r.budget === budgetPref)); if(pool.length === 0) pool = RECIPES.filter(r => r.meal === meal && r.id !== currentId);
+  let pool = fgPool(meal, currentId);
   if(pool.length === 0) return;
   const newRecipe = pool[Math.floor(Math.random()*pool.length)];
 
@@ -1936,7 +1944,9 @@ async function renderShoppingList(){
     });
   }
 
-  const list = buildShoppingList(recipesForList);
+  const fullList = buildShoppingList(recipesForList);
+  const list = fullList.filter(item => !fgInPantry(item.n));
+  const haveList = fullList.filter(item => fgInPantry(item.n));
   const byRayon = {};
   list.forEach(item => {
     if(!byRayon[item.r]) byRayon[item.r] = [];
@@ -1969,6 +1979,13 @@ async function renderShoppingList(){
     });
     wrap.appendChild(block);
   });
+  if(haveList.length){
+    const haveBlock = document.createElement("div");
+    haveBlock.className = "rayon-block fg-have-block";
+    haveBlock.innerHTML = `<h3>${fgT('haveBlock')}</h3>` + haveList.map(item =>
+      `<div class="rayon-item"><span class="chk"></span><span class="name">${displayIngName(item.n)}</span><span class="qty">${formatQty(item)}</span><span class="price"></span></div>`).join("");
+    wrap.appendChild(haveBlock);
+  }
 
   const scopeLabel = shoppingScope === "today" ? t('scopeTodayLbl') : (shoppingScope === "month" ? t('scopeMonthLbl') : t('scopeWeekLbl'));
   document.getElementById("receipt-title").textContent = `${t('receiptTitle')} — ${scopeLabel} — ${servings} ${lang==='fr'?'pers.':'servings'}`;
@@ -1991,6 +2008,7 @@ document.querySelectorAll(".lang-toggle button").forEach(btn => {
     await renderShoppingList();
     await renderWeekTable();
     await renderMonthTable();
+    fgRender();
   });
 });
 
@@ -2037,6 +2055,8 @@ document.querySelectorAll("nav.tabs button").forEach(btn => {
     document.getElementById("tab-semaine").classList.toggle("hidden", btn.dataset.tab !== "semaine");
     document.getElementById("tab-mois").classList.toggle("hidden", btn.dataset.tab !== "mois");
     document.getElementById("tab-courses").classList.toggle("hidden", btn.dataset.tab !== "courses");
+    document.getElementById("tab-frigo").classList.toggle("hidden", btn.dataset.tab !== "frigo");
+    if(btn.dataset.tab === "frigo") fgRender();
   });
 });
 
@@ -2135,11 +2155,11 @@ document.getElementById("manage-subscription-btn").addEventListener("click", asy
       const res = await fetch(PORTAL_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: session.user_id })
+        body: JSON.stringify({ access_token: session.access_token })
       });
       const data = await res.json();
       if(data.url) window.location.href = data.url;
-      else alert(lang==="fr" ? "Erreur lors de l'ouverture du portail." : "Error opening billing portal.");
+      else alert(data.error || (lang==="fr" ? "Erreur lors de l'ouverture du portail." : "Error opening billing portal."));
     } catch(e){
       console.error("portal error", e);
       alert(lang==="fr" ? "Erreur lors de l'ouverture du portail." : "Error opening billing portal.");
@@ -2199,6 +2219,544 @@ document.getElementById("cookie-manage-link").addEventListener("click", (e) => {
   document.getElementById("cookie-banner").classList.remove("hidden");
 });
 
+/* ===================================================================
+   MON FRIGO — profil alimentaire, garde-manger, recettes anti-gaspi, IA
+   Préfixe fg- (CSS, stockage, fonctions). Données en localStorage.
+   Les fonctions sont des déclarations (hoistées) : render() peut les
+   appeler même si ce bloc est placé après.
+   =================================================================== */
+var FG_PROFILE_KEY = "fg-profil";
+var FG_PANTRY_KEY = "fg-garde-manger";
+var FG_IA_ENDPOINT = "/api/ia";
+var fgProfileCache = null;
+var fgPantryCache = null;
+var fgAiRecipe = null;     // dernière recette générée par l'IA
+var fgBusy = false;
+
+var FG_RULES = [
+  {id:"porc", icon:"🐖", fr:"Sans porc", en:"No pork",
+   kw:["porc","jambon","jambon cru","lardon","bacon","lard","saucisse","saucisson","chorizo","rillettes"]},
+  {id:"vegetarien", icon:"🥕", fr:"Végétarien", en:"Vegetarian",
+   kw:["porc","jambon","lardon","bacon","lard","saucisse","saucisson","chorizo","poulet","boeuf","veau","agneau","dinde","canard","steak","viande","merguez","volaille","saumon","thon","poisson","cabillaud","sardine","anchois","crevette","moule","fruits de mer","sauce cesar"]},
+  {id:"vegan", icon:"🌱", fr:"Végétalien (vegan)", en:"Vegan",
+   kw:["porc","jambon","lardon","bacon","lard","saucisse","chorizo","poulet","boeuf","veau","agneau","dinde","canard","steak","viande","volaille","saumon","thon","poisson","sardine","anchois","crevette","moule","fruits de mer","sauce cesar","lait","beurre","creme","creme fraiche","fromage","fromagere","emmental","mozzarella","parmesan","feta","ricotta","yaourt","bechamel","chevre","oeuf","miel"],
+   except:["lait de coco","beurre de cacahuete","creme de coco"]},
+  {id:"poisson", icon:"🐟", fr:"Sans poisson", en:"No fish",
+   kw:["saumon","thon","poisson","cabillaud","sardine","anchois","crevette","moule","fruits de mer","sauce cesar"]},
+  {id:"crustaces", icon:"🦐", fr:"Sans crustacés / fruits de mer", en:"No shellfish",
+   kw:["crevette","crabe","homard","moule","fruits de mer","langoustine","calamar","gambas"]},
+  {id:"gluten", icon:"🌾", fr:"Sans gluten", en:"Gluten-free",
+   kw:["pain","farine","pates","pate brisee","pate feuilletee","pate a pizza","semoule","couscous","lasagne","ble","crouton","nouilles","udon","granola","avoine","chapelure","bechamel","sauce soja","biscuit","brioche","boulgour","epeautre","orge","seigle"]},
+  {id:"lactose", icon:"🥛", fr:"Sans lactose / produits laitiers", en:"Dairy-free",
+   kw:["lait","beurre","creme","creme fraiche","fromage","fromagere","emmental","mozzarella","parmesan","feta","ricotta","yaourt","bechamel","chevre","gruyere","comte","mascarpone","sauce cesar"],
+   except:["lait de coco","beurre de cacahuete","creme de coco"]},
+  {id:"oeufs", icon:"🥚", fr:"Sans œufs", en:"Egg-free",
+   kw:["oeuf","mayonnaise","sauce cesar"]},
+  {id:"arachides", icon:"🥜", fr:"Sans arachides", en:"Peanut-free",
+   kw:["cacahuete","arachide"]},
+  {id:"fruitscoque", icon:"🌰", fr:"Sans fruits à coque", en:"Tree-nut-free",
+   kw:["amande","noix","noisette","pistache","cajou","pecan","granola","fruits secs"],
+   except:["noix de coco","lait de coco"]},
+  {id:"soja", icon:"🫘", fr:"Sans soja", en:"Soy-free",
+   kw:["soja","tofu","miso","edamame"]},
+  {id:"alcool", icon:"🍷", fr:"Sans alcool", en:"No alcohol",
+   kw:["vin","biere","alcool","rhum","cognac","porto","calvados"]},
+];
+// Ingrédients de base qu'on suppose toujours présents (non bloquants)
+var FG_BASICS = ["sel","poivre","sel & poivre","huile","huile d'olive","eau"];
+
+var FG_TXT = {
+  tab:{fr:"Frigo",en:"Fridge"},
+  profileTitle:{fr:"🍽️ Mes besoins alimentaires",en:"🍽️ My dietary needs"},
+  profileSub:{fr:"Les menus s'adaptent automatiquement : les recettes qui ne vous conviennent pas sont écartées.",en:"Menus adapt automatically: recipes that don't suit you are left out."},
+  customLbl:{fr:"Autres aliments que je ne mange pas",en:"Other foods I don't eat"},
+  customPh:{fr:"ex : champignons, coriandre",en:"e.g. mushrooms, coriander"},
+  add:{fr:"Ajouter",en:"Add"},
+  allergyWarn:{fr:"⚠️ En cas d'allergie, vérifiez toujours les étiquettes des produits : le filtrage se base sur le nom des ingrédients et ne remplace pas un avis médical.",en:"⚠️ If you have an allergy, always check product labels: filtering is based on ingredient names and is not medical advice."},
+  pantryTitle:{fr:"🧺 Mon frigo & mes placards",en:"🧺 My fridge & cupboards"},
+  pantrySub:{fr:"Ce que vous avez déjà est retiré de la liste de courses, pour ne rien racheter ni gaspiller.",en:"What you already have is removed from the shopping list, so you don't buy twice or waste."},
+  pantryPh:{fr:"ex : œufs, riz, tomates, lait",en:"e.g. eggs, rice, tomatoes, milk"},
+  photoBtn:{fr:"📸 Prendre en photo mon frigo / placard",en:"📸 Take a photo of my fridge / cupboard"},
+  photoHint:{fr:"L'IA reconnaît les produits et les ajoute à votre liste.",en:"AI recognises products and adds them to your list."},
+  emptyPantry:{fr:"Votre liste est vide pour l'instant.",en:"Your list is empty for now."},
+  clearAll:{fr:"Tout effacer",en:"Clear all"},
+  ideasTitle:{fr:"👩‍🍳 Recettes avec ce que j'ai",en:"👩‍🍳 Recipes with what I have"},
+  ideasSub:{fr:"Parmi nos recettes, celles que vous pouvez faire avec votre frigo (sel, poivre, huile supposés présents).",en:"From our recipes, the ones you can make with your fridge (salt, pepper, oil assumed)."},
+  ideasEmpty:{fr:"Ajoutez quelques produits à votre frigo pour voir des idées de recettes.",en:"Add a few items to your fridge to see recipe ideas."},
+  ideasNone:{fr:"Aucune recette de notre carte ne colle encore : essayez l'IA ci-dessous !",en:"None of our recipes match yet: try the AI below!"},
+  haveAll:{fr:"✅ Vous avez tout !",en:"✅ You have everything!"},
+  missing:{fr:"Il manque :",en:"Missing:"},
+  see:{fr:"Voir la recette",en:"See recipe"},
+  hide:{fr:"Masquer",en:"Hide"},
+  aiBtn:{fr:"✨ Inventer une recette avec ce que j'ai (IA)",en:"✨ Invent a recipe with what I have (AI)"},
+  aiWait:{fr:"⏳ L'IA réfléchit…",en:"⏳ AI is thinking…"},
+  photoWait:{fr:"⏳ Analyse de la photo…",en:"⏳ Analysing the photo…"},
+  aiNote:{fr:"Recette générée par IA : vérifiez les ingrédients selon vos allergies.",en:"AI-generated recipe: check ingredients against your allergies."},
+  needLogin:{fr:"Les fonctions IA sont réservées aux abonnés. Connectez-vous ou abonnez-vous dans l'onglet Courses.",en:"AI features are for subscribers. Log in or subscribe in the Shopping tab."},
+  goCourses:{fr:"Aller à l'onglet Courses",en:"Go to Shopping tab"},
+  aiOff:{fr:"Les fonctions IA arrivent très bientôt 🙂",en:"AI features are coming very soon 🙂"},
+  aiErr:{fr:"Oups, l'IA n'a pas pu répondre. Réessayez dans un instant.",en:"Oops, the AI couldn't answer. Try again in a moment."},
+  photoAdded:{fr:"produit(s) ajouté(s). Supprimez ceux qui seraient faux en touchant la ✕.",en:"item(s) added. Remove any mistakes by tapping ✕."},
+  photoNone:{fr:"Aucun produit reconnu sur la photo. Essayez avec plus de lumière.",en:"No product recognised. Try with more light."},
+  limit:{fr:"Limite d'utilisation de l'IA atteinte pour aujourd'hui. Revenez demain !",en:"Daily AI limit reached. Come back tomorrow!"},
+  conflict:{fr:"⚠️ Contient :",en:"⚠️ Contains:"},
+  haveBlock:{fr:"✅ Déjà dans vos placards (non compté)",en:"✅ Already in your cupboards (not counted)"},
+  needPantryForAi:{fr:"Ajoutez d'abord quelques produits à votre frigo.",en:"First add a few items to your fridge."},
+  ingredients:{fr:"Ingrédients",en:"Ingredients"},
+  steps:{fr:"Préparation",en:"Method"},
+  servingsFor:{fr:"pour",en:"for"},
+};
+function fgT(k){ return FG_TXT[k][typeof lang!=="undefined" && lang==="en" ? "en" : "fr"]; }
+function fgLang(){ return (typeof lang!=="undefined" && lang==="en") ? "en" : "fr"; }
+
+function fgEsc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function fgNorm(s){
+  return String(s||"").toLowerCase()
+    .replace(/œ/g,"oe").replace(/æ/g,"ae").replace(/[’`]/g,"'")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/\s+/g," ").trim();
+}
+function fgReEsc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"); }
+function fgWordMatch(text, kw){
+  // mot entier (avec pluriel s/x), en tenant compte des apostrophes (d'avoine)
+  const re = new RegExp("(^|[^a-z0-9])"+fgReEsc(kw)+"(s|x)?([^a-z0-9]|$)");
+  return re.test(text);
+}
+
+/* ---------- stockage ---------- */
+function fgLoad(key, fallback){
+  try{ const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }catch(e){ return fallback; }
+}
+function fgSave(key, value){ try{ localStorage.setItem(key, JSON.stringify(value)); }catch(e){} }
+function fgProfile(){
+  if(!fgProfileCache){
+    const p = fgLoad(FG_PROFILE_KEY, null) || {};
+    fgProfileCache = {ex: Array.isArray(p.ex)?p.ex:[], custom: Array.isArray(p.custom)?p.custom:[]};
+  }
+  return fgProfileCache;
+}
+function fgSetProfile(p){ fgProfileCache = p; fgSave(FG_PROFILE_KEY, p); }
+function fgPantry(){
+  if(!fgPantryCache){ const p = fgLoad(FG_PANTRY_KEY, []); fgPantryCache = Array.isArray(p)?p:[]; }
+  return fgPantryCache;
+}
+function fgSetPantry(list){ fgPantryCache = list; fgSave(FG_PANTRY_KEY, list); }
+
+/* ---------- profil alimentaire ---------- */
+function fgIngredientConflicts(name){
+  const prof = fgProfile();
+  const n = fgNorm(name);
+  const hits = [];
+  prof.ex.forEach(id => {
+    const rule = FG_RULES.find(r => r.id === id);
+    if(!rule) return;
+    if((rule.except||[]).some(e => n.includes(e))) return;
+    if(rule.kw.some(kw => fgWordMatch(n, kw))) hits.push(rule.id);
+  });
+  prof.custom.forEach(term => {
+    const tn = fgNorm(term);
+    if(tn && fgWordMatch(n, tn)) hits.push("custom");
+  });
+  return hits;
+}
+function fgRecipeConflicts(recipe){
+  if(!recipe || !recipe.ingredients) return [];
+  const out = [];
+  recipe.ingredients.forEach(ing => { if(fgIngredientConflicts(ing.n).length) out.push(ing.n); });
+  const prof = fgProfile();
+  const nameN = fgNorm(recipe.name);
+  prof.custom.forEach(term => { const tn = fgNorm(term); if(tn && fgWordMatch(nameN, tn) && !out.includes(term)) out.push(term); });
+  return out;
+}
+function fgAllowed(recipe){ return fgRecipeConflicts(recipe).length === 0; }
+function fgHasProfile(){ const p = fgProfile(); return p.ex.length>0 || p.custom.length>0; }
+
+// Pool de recettes pour un repas, en respectant profil puis budget.
+function fgPool(meal, excludeId){
+  const base = RECIPES.filter(r => r.meal === meal && r.id !== excludeId);
+  const allowed = base.filter(fgAllowed);
+  const byBudget = list => list.filter(r => budgetPref === "mixte" || r.budget === budgetPref);
+  if(byBudget(allowed).length) return byBudget(allowed);
+  if(allowed.length) return allowed;
+  return byBudget(base).length ? byBudget(base) : base;
+}
+
+function fgWarnHTML(recipe){
+  const c = fgRecipeConflicts(recipe);
+  if(!c.length) return "";
+  return `<div class="fg-warn">${fgT('conflict')} ${c.map(fgEsc).join(", ")}</div>`;
+}
+
+// Après changement de profil : on régénère les menus (aujourd'hui et futurs)
+// qui contiennent une recette devenue incompatible.
+async function fgApplyProfileToMenus(){
+  const history = await storeGet("historique-menus") || {};
+  const today = todayKey(new Date());
+  Object.keys(history).forEach(k => {
+    if(k < today) return;
+    const entry = history[k];
+    if(!entry) return;
+    const bad = Object.values(entry).some(id => { const r = findRecipe(id); return r && !fgAllowed(r); });
+    if(bad) delete history[k];
+  });
+  await storeSet("historique-menus", history);
+  currentMenu = await getOrCreateTodayMenu(false);
+  renderMealCards();
+  await renderWeekTable();
+  await renderMonthTable();
+  await renderShoppingList();
+}
+
+/* ---------- garde-manger ---------- */
+function fgSingular(s){ return fgNorm(s).split(" ").map(w => w.length>3 ? w.replace(/(s|x)$/,"") : w).join(" "); }
+function fgInPantry(name){
+  const A = fgSingular(name);
+  return fgPantry().some(item => {
+    const P = fgSingular(item);
+    if(!P) return false;
+    if(A === P) return true;
+    if(A.startsWith(P+" ") && !A.slice(P.length).includes(" de ")) return true;
+    if(P.startsWith(A+" ")) return true;
+    return false;
+  });
+}
+function fgAddPantryItems(items){
+  const list = fgPantry().slice();
+  let added = 0;
+  items.forEach(raw => {
+    const v = String(raw||"").trim().replace(/\s+/g," ").slice(0,60);
+    if(!v) return;
+    if(list.some(x => fgSingular(x) === fgSingular(v))) return;
+    list.push(v); added++;
+  });
+  fgSetPantry(list.slice(0,150));
+  return added;
+}
+function fgSplitInput(text){ return String(text||"").split(/[,;\n]+/).map(s => s.trim()).filter(Boolean); }
+
+/* ---------- recettes avec ce que j'ai (sans IA) ---------- */
+function fgIsBasic(name){ const n = fgNorm(name); return FG_BASICS.includes(n); }
+function fgSuggestions(){
+  if(!fgPantry().length) return [];
+  const scored = [];
+  RECIPES.forEach(r => {
+    if(!fgAllowed(r)) return;
+    const needed = r.ingredients.filter(i => !fgIsBasic(i.n));
+    if(!needed.length) return;
+    const have = needed.filter(i => fgInPantry(i.n));
+    if(!have.length) return;
+    const missing = needed.filter(i => !fgInPantry(i.n)).map(i => i.n);
+    scored.push({recipe:r, missing, ratio: have.length/needed.length});
+  });
+  scored.sort((a,b) => a.missing.length - b.missing.length || b.ratio - a.ratio);
+  return scored.filter(s => s.missing.length <= 3).slice(0,6);
+}
+
+/* ---------- IA ---------- */
+async function fgCallAI(payload){
+  const session = await getValidSession();
+  if(!session || !session.access_token) return {error:"login"};
+  try{
+    const res = await fetch(FG_IA_ENDPOINT, {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(Object.assign({access_token: session.access_token}, payload))
+    });
+    let data = {};
+    try{ data = await res.json(); }catch(e){}
+    if(res.status === 401 || res.status === 402) return {error:"login"};
+    if(res.status === 429) return {error:"limit"};
+    if(res.status === 503) return {error:"off"};
+    if(!res.ok) return {error:"err"};
+    return data;
+  }catch(e){ return {error:"err"}; }
+}
+function fgErrorMsg(code){
+  if(code === "login") return `${fgT('needLogin')} <button class="fg-link" data-fg-go-courses>${fgT('goCourses')}</button>`;
+  if(code === "limit") return fgT('limit');
+  if(code === "off") return fgT('aiOff');
+  return fgT('aiErr');
+}
+function fgResizeImage(file, maxSide){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const w = Math.round(img.width*scale), h = Math.round(img.height*scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.8).split(",")[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image")); };
+    img.src = url;
+  });
+}
+function fgProfileForAI(){
+  const p = fgProfile();
+  return {
+    exclusions: p.ex.map(id => { const r = FG_RULES.find(x => x.id === id); return r ? r.fr : id; }),
+    custom: p.custom.slice(0,20)
+  };
+}
+
+/* ---------- rendu ---------- */
+function fgStatus(html){
+  const el = document.getElementById("fg-status");
+  if(el){ el.innerHTML = html || ""; el.classList.toggle("hidden", !html); }
+}
+function fgRenderAiRecipe(){
+  const box = document.getElementById("fg-ai-result");
+  if(!box) return;
+  const r = fgAiRecipe;
+  if(!r){ box.innerHTML = ""; return; }
+  const conflicts = (r.ingredients||[]).filter(i => fgIngredientConflicts(i.n||"").length).map(i => i.n);
+  box.innerHTML = `
+    <div class="fg-ai-card">
+      <h3>✨ ${fgEsc(r.name)}</h3>
+      <div class="fg-meta">${r.temps?("⏱ "+fgEsc(r.temps)+" · "):""}${fgT('servingsFor')} ${fgEsc(r.personnes||servings)} ${fgLang()==="fr"?"pers.":"servings"}</div>
+      ${conflicts.length?`<div class="fg-warn">${fgT('conflict')} ${conflicts.map(fgEsc).join(", ")}</div>`:""}
+      <h4>${fgT('ingredients')}</h4>
+      <ul>${(r.ingredients||[]).map(i => `<li>• ${fgEsc(i.q?(i.q+" "):"")}${fgEsc(i.n)}${i.manque?` <em class="fg-miss">(${fgLang()==="fr"?"à acheter":"to buy"})</em>`:""}</li>`).join("")}</ul>
+      <h4>${fgT('steps')}</h4>
+      <ol>${(r.etapes||[]).map(s => `<li>${fgEsc(s)}</li>`).join("")}</ol>
+      <p class="fg-note">${fgT('aiNote')}</p>
+    </div>`;
+}
+function fgRender(){
+  const root = document.getElementById("fg-root");
+  const tabBtn = document.querySelector('[data-tab="frigo"]');
+  if(tabBtn) tabBtn.textContent = fgT('tab');
+  if(!root) return;
+  const prof = fgProfile();
+  const pantry = fgPantry();
+  const sugg = fgSuggestions();
+
+  root.innerHTML = `
+    <div class="fg-card">
+      <h2>${fgT('profileTitle')}</h2>
+      <p class="fg-sub">${fgT('profileSub')}</p>
+      <div class="fg-chips">
+        ${FG_RULES.map(r => `<button class="fg-chip${prof.ex.includes(r.id)?" on":""}" data-fg-rule="${r.id}">${r.icon} ${fgLang()==="fr"?r.fr:r.en}</button>`).join("")}
+      </div>
+      <label class="fg-lbl">${fgT('customLbl')}</label>
+      <div class="fg-row">
+        <input type="text" id="fg-custom-input" placeholder="${fgT('customPh')}">
+        <button class="fg-btn" id="fg-custom-add">${fgT('add')}</button>
+      </div>
+      <div class="fg-tags">${prof.custom.map((c,i) => `<span class="fg-tag">${fgEsc(c)}<button data-fg-del-custom="${i}" aria-label="supprimer">✕</button></span>`).join("")}</div>
+      <p class="fg-note">${fgT('allergyWarn')}</p>
+    </div>
+
+    <div class="fg-card">
+      <h2>${fgT('pantryTitle')}</h2>
+      <p class="fg-sub">${fgT('pantrySub')}</p>
+      <label class="fg-photo-btn">
+        ${fgT('photoBtn')}
+        <input type="file" id="fg-photo-input" accept="image/*" capture="environment" hidden>
+      </label>
+      <p class="fg-hint">${fgT('photoHint')}</p>
+      <div class="fg-row">
+        <input type="text" id="fg-pantry-input" placeholder="${fgT('pantryPh')}">
+        <button class="fg-btn" id="fg-pantry-add">${fgT('add')}</button>
+      </div>
+      <div id="fg-status" class="fg-status hidden"></div>
+      <div class="fg-tags">
+        ${pantry.length ? pantry.map((c,i) => `<span class="fg-tag">${fgEsc(c)}<button data-fg-del-pantry="${i}" aria-label="supprimer">✕</button></span>`).join("") : `<span class="fg-empty">${fgT('emptyPantry')}</span>`}
+      </div>
+      ${pantry.length ? `<button class="fg-link" id="fg-clear">${fgT('clearAll')}</button>` : ""}
+    </div>
+
+    <div class="fg-card">
+      <h2>${fgT('ideasTitle')}</h2>
+      <p class="fg-sub">${fgT('ideasSub')}</p>
+      <div class="fg-ideas">
+        ${!pantry.length ? `<p class="fg-empty">${fgT('ideasEmpty')}</p>` :
+          (!sugg.length ? `<p class="fg-empty">${fgT('ideasNone')}</p>` :
+          sugg.map(s => `
+            <div class="fg-idea">
+              <div class="fg-idea-head">
+                <span class="fg-emoji">${s.recipe.photo||"🍽️"}</span>
+                <div>
+                  <strong>${fgEsc(dishName(s.recipe))}</strong>
+                  <div class="fg-meta">⏱ ${fgEsc(s.recipe.temps)} · ${s.missing.length ? `${fgT('missing')} ${s.missing.map(m => fgEsc(displayIngName(m))).join(", ")}` : fgT('haveAll')}</div>
+                </div>
+              </div>
+              <button class="fg-link" data-fg-toggle="${s.recipe.id}">${fgT('see')}</button>
+              <div class="fg-idea-body hidden" id="fg-body-${s.recipe.id}">
+                <h4>${fgT('ingredients')} (${servings} ${fgLang()==="fr"?"pers.":"servings"})</h4>
+                <ul>${s.recipe.ingredients.map(i => `<li>• ${formatIngredientLine(i)}${(!fgIsBasic(i.n) && !fgInPantry(i.n))?` <em class="fg-miss">(${fgLang()==="fr"?"à acheter":"to buy"})</em>`:""}</li>`).join("")}</ul>
+                <h4>${fgT('steps')}</h4>
+                <ol>${dishSteps(s.recipe).map(st => `<li>${st}</li>`).join("")}</ol>
+              </div>
+            </div>`).join(""))}
+      </div>
+      <button class="fg-ai-btn" id="fg-ai-btn">${fgT('aiBtn')}</button>
+      <div id="fg-ai-status" class="fg-status hidden"></div>
+      <div id="fg-ai-result"></div>
+    </div>
+  `;
+  fgRenderAiRecipe();
+  fgBind(root);
+}
+
+async function fgAfterPantryChange(){
+  fgRender();
+  await renderShoppingList();
+}
+
+function fgBind(root){
+  root.querySelectorAll("[data-fg-rule]").forEach(btn => btn.addEventListener("click", async () => {
+    const p = fgProfile();
+    const id = btn.dataset.fgRule;
+    const ex = p.ex.includes(id) ? p.ex.filter(x => x !== id) : p.ex.concat([id]);
+    fgSetProfile({ex, custom:p.custom});
+    fgRender();
+    await fgApplyProfileToMenus();
+  }));
+  const addCustom = async () => {
+    const input = document.getElementById("fg-custom-input");
+    const terms = fgSplitInput(input.value);
+    if(!terms.length) return;
+    const p = fgProfile();
+    const custom = p.custom.slice();
+    terms.forEach(t => { const v = t.slice(0,40); if(!custom.some(c => fgNorm(c) === fgNorm(v))) custom.push(v); });
+    fgSetProfile({ex:p.ex, custom: custom.slice(0,30)});
+    fgRender();
+    await fgApplyProfileToMenus();
+  };
+  document.getElementById("fg-custom-add").addEventListener("click", addCustom);
+  document.getElementById("fg-custom-input").addEventListener("keydown", e => { if(e.key === "Enter") addCustom(); });
+  root.querySelectorAll("[data-fg-del-custom]").forEach(btn => btn.addEventListener("click", async () => {
+    const p = fgProfile();
+    const custom = p.custom.filter((_,i) => i !== Number(btn.dataset.fgDelCustom));
+    fgSetProfile({ex:p.ex, custom});
+    fgRender();
+    await fgApplyProfileToMenus();
+  }));
+
+  const addPantry = async () => {
+    const input = document.getElementById("fg-pantry-input");
+    const items = fgSplitInput(input.value);
+    if(!items.length) return;
+    fgAddPantryItems(items);
+    await fgAfterPantryChange();
+    const again = document.getElementById("fg-pantry-input");
+    if(again) again.focus();
+  };
+  document.getElementById("fg-pantry-add").addEventListener("click", addPantry);
+  document.getElementById("fg-pantry-input").addEventListener("keydown", e => { if(e.key === "Enter") addPantry(); });
+  root.querySelectorAll("[data-fg-del-pantry]").forEach(btn => btn.addEventListener("click", async () => {
+    fgSetPantry(fgPantry().filter((_,i) => i !== Number(btn.dataset.fgDelPantry)));
+    await fgAfterPantryChange();
+  }));
+  const clear = document.getElementById("fg-clear");
+  if(clear) clear.addEventListener("click", async () => {
+    if(!confirm(fgLang()==="fr" ? "Vider toute la liste de votre frigo ?" : "Clear your whole fridge list?")) return;
+    fgSetPantry([]);
+    await fgAfterPantryChange();
+  });
+
+  root.querySelectorAll("[data-fg-toggle]").forEach(btn => btn.addEventListener("click", () => {
+    const body = document.getElementById("fg-body-"+btn.dataset.fgToggle);
+    const hidden = body.classList.toggle("hidden");
+    btn.textContent = hidden ? fgT('see') : fgT('hide');
+  }));
+
+  document.getElementById("fg-photo-input").addEventListener("change", async e => {
+    const file = e.target.files && e.target.files[0];
+    if(!file || fgBusy) return;
+    fgBusy = true;
+    fgStatus(fgT('photoWait'));
+    let data;
+    try{
+      const image = await fgResizeImage(file, 1280);
+      data = await fgCallAI({action:"photo", image, media_type:"image/jpeg", lang: fgLang()});
+    }catch(err){ data = {error:"err"}; }
+    fgBusy = false;
+    if(data.error){ fgStatus(fgErrorMsg(data.error)); fgBindGoCourses(); return; }
+    const items = Array.isArray(data.items) ? data.items : [];
+    if(!items.length){ fgStatus(fgT('photoNone')); return; }
+    const added = fgAddPantryItems(items);
+    await fgAfterPantryChange();
+    fgStatus(`📸 ${added} ${fgT('photoAdded')}`);
+  });
+
+  document.getElementById("fg-ai-btn").addEventListener("click", async () => {
+    const st = document.getElementById("fg-ai-status");
+    const show = html => { st.innerHTML = html||""; st.classList.toggle("hidden", !html); };
+    if(fgBusy) return;
+    if(!fgPantry().length){ show(fgT('needPantryForAi')); return; }
+    fgBusy = true;
+    show(fgT('aiWait'));
+    const data = await fgCallAI({action:"recette", ingredients: fgPantry().slice(0,60), profil: fgProfileForAI(), personnes: servings, lang: fgLang()});
+    fgBusy = false;
+    if(data.error){ show(fgErrorMsg(data.error)); fgBindGoCourses(); return; }
+    if(!data.recipe){ show(fgT('aiErr')); return; }
+    show("");
+    fgAiRecipe = data.recipe;
+    fgRenderAiRecipe();
+    const box = document.getElementById("fg-ai-result");
+    if(box && box.scrollIntoView) box.scrollIntoView({behavior:"smooth", block:"start"});
+  });
+}
+function fgBindGoCourses(){
+  document.querySelectorAll("[data-fg-go-courses]").forEach(b => b.addEventListener("click", () => {
+    const tab = document.querySelector('[data-tab="courses"]');
+    if(tab) tab.click();
+    window.scrollTo({top:0, behavior:"smooth"});
+  }));
+}
+
+function fgInjectStyles(){
+  if(document.getElementById("fg-styles")) return;
+  const css = `
+  .fg-card{background:var(--chalk-bg-2);border:1px solid var(--chalk-line);border-radius:var(--radius);padding:16px;margin-bottom:16px;}
+  .fg-card h2{font-size:18px;margin:0 0 4px;}
+  .fg-card h3{font-size:17px;margin:0 0 4px;}
+  .fg-card h4{font-size:14px;margin:12px 0 4px;color:var(--miel);}
+  .fg-card ul,.fg-card ol{margin:0;padding-left:18px;font-size:14px;line-height:1.5;}
+  .fg-card ul{list-style:none;padding-left:0;}
+  .fg-sub,.fg-hint{font-size:13px;color:rgba(245,243,238,0.7);margin:0 0 12px;}
+  .fg-hint{margin:6px 0 12px;}
+  .fg-note{font-size:12px;color:rgba(245,243,238,0.6);margin:12px 0 0;}
+  .fg-lbl{display:block;font-size:13px;font-weight:600;margin:14px 0 6px;}
+  .fg-chips{display:flex;flex-wrap:wrap;gap:8px;}
+  .fg-chip{font-family:inherit;font-size:13px;padding:8px 12px;border-radius:999px;border:1px solid var(--chalk-line);background:transparent;color:var(--chalk-text);cursor:pointer;}
+  .fg-chip.on{background:var(--courgette);border-color:var(--courgette);font-weight:600;}
+  .fg-row{display:flex;gap:8px;}
+  .fg-row input{flex:1;min-width:0;font-family:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--chalk-line);background:var(--chalk-bg);color:var(--chalk-text);}
+  .fg-btn{font-family:inherit;font-weight:600;font-size:14px;padding:10px 14px;border-radius:10px;border:none;background:var(--tomate);color:#fff;cursor:pointer;}
+  .fg-photo-btn{display:block;text-align:center;font-weight:600;font-size:15px;padding:14px;border-radius:12px;background:var(--miel);color:#2B2E28;cursor:pointer;}
+  .fg-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .fg-tag{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:5px 6px 5px 10px;border-radius:999px;background:rgba(245,243,238,0.1);}
+  .fg-tag button{border:none;background:transparent;color:rgba(245,243,238,0.7);cursor:pointer;font-size:12px;padding:2px 4px;}
+  .fg-empty{font-size:13px;color:rgba(245,243,238,0.55);}
+  .fg-link{border:none;background:transparent;color:var(--miel);font-family:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:6px 0;}
+  .fg-status{font-size:13px;margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(216,169,59,0.15);}
+  .fg-ideas{display:flex;flex-direction:column;gap:10px;}
+  .fg-idea{border:1px solid var(--chalk-line);border-radius:12px;padding:10px 12px;}
+  .fg-idea-head{display:flex;gap:10px;align-items:center;}
+  .fg-emoji{font-size:26px;}
+  .fg-meta{font-size:12.5px;color:rgba(245,243,238,0.7);margin-top:2px;}
+  .fg-miss{color:var(--miel);font-style:normal;font-size:12px;}
+  .fg-ai-btn{display:block;width:100%;margin-top:14px;font-family:inherit;font-weight:600;font-size:15px;padding:13px;border-radius:12px;border:1px dashed var(--miel);background:rgba(216,169,59,0.12);color:var(--chalk-text);cursor:pointer;}
+  .fg-ai-card{margin-top:14px;border:1px solid var(--miel);border-radius:12px;padding:12px 14px;}
+  .fg-warn{font-size:12.5px;color:#F2A38C;margin-top:6px;}
+  .rayon-block.fg-have-block .rayon-item{opacity:0.55;text-decoration:line-through;cursor:default;}
+  nav.tabs button{padding-left:4px;padding-right:4px;}
+  `;
+  const style = document.createElement("style");
+  style.id = "fg-styles";
+  style.textContent = css;
+  document.head.appendChild(style);
+}
+
+fgInjectStyles();
 initCookieBanner();render();
 </script>
 <!-- Vercel Web Analytics : mesure des vues et visiteurs, sans cookies -->

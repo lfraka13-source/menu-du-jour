@@ -1631,7 +1631,8 @@ async function ensurePhotoLoaded(recipe){
 
 // Photos des plats : récupérées par /api/photo (clé Pexels côté serveur),
 // gardées en cache sur le téléphone pour ne pas recharger à chaque fois.
-var MDJ_PHOTO_CACHE_KEY = "photos-plats-v2";
+var MDJ_PHOTO_CACHE_KEY = "photos-plats-v3";
+try{ localStorage.removeItem("photos-plats-v2"); }catch(e){}
 var mdjPhotoCache = (function(){ try{ return JSON.parse(localStorage.getItem(MDJ_PHOTO_CACHE_KEY)||"{}") || {}; }catch(e){ return {}; } })();
 var mdjPhotoPending = {};
 var mdjPhotosOff = false;

@@ -100,7 +100,9 @@ export default async function handler(req, res) {
   const queries = [q];
   for (let n = Math.min(words.length - 1, 3); n >= 2; n--) queries.push(words.slice(0, n).join(" "));
   for (const query of [...new Set(queries)]) {
-    for (const provider of [() => fromPexels(query, fr), () => fromUnsplash(query), () => fromOpenverse(query), () => fromCommons(query + " food")]) {
+    // Openverse / Wikimedia désactivés : leurs photos ressemblaient trop rarement
+    // au plat. Sans photo pro, l'appli affiche la vignette illustrée.
+    for (const provider of [() => fromPexels(query, fr), () => fromUnsplash(query)]) {
       try {
         const photo = await provider();
         if (photo && photo.src) {

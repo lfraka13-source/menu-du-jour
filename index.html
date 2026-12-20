@@ -1188,12 +1188,45 @@ function todayKey(d){
 }
 
 /* ---------------- Menu generation ---------------- */
+// Choix varié : on évite qu'une recette revienne à moins d'une semaine
+// (avant ou après la date). S'il n'y a pas assez de recettes, on prend
+// celle dont la dernière utilisation est la plus éloignée.
+function mdjDayNum(k){ const [y,m,d] = k.split("-").map(Number); return Date.UTC(y, m-1, d)/86400000; }
+function mdjPickVaried(pool, dateKey, history, meal, avoid){
+  if(!pool.length) return null;
+  const day = mdjDayNum(dateKey);
+  const dist = {};
+  Object.keys(history).forEach(k => {
+    if(k === dateKey || !history[k]) return;
+    const gap = Math.abs(mdjDayNum(k) - day);
+    if(gap > 21) return;
+    Object.entries(history[k]).forEach(([m,id]) => {
+      if(dist[id] === undefined || gap < dist[id]) dist[id] = gap;
+    });
+  });
+  // les recettes à éviter (« Nouvelle liste ») comptent comme utilisées hier
+  if(avoid) avoid.forEach(id => { if(dist[id] === undefined || dist[id] > 1) dist[id] = 1; });
+  // le même plat ne doit pas être à deux repas le même jour
+  const sameDay = history[dateKey] ? Object.entries(history[dateKey]).filter(([m]) => m !== meal).map(([,id]) => id) : [];
+  const score = r => sameDay.includes(r.id) ? -1 : (dist[r.id] === undefined ? 999 : dist[r.id]);
+  let best = -2; pool.forEach(r => { best = Math.max(best, score(r)); });
+  const top = pool.filter(r => score(r) === best || (best >= 8 && score(r) >= 8));
+  return top[Math.floor(Math.random()*top.length)];
+}
+
 // Recettes à éviter quand on demande une « Nouvelle liste » (celles d'avant).
 var listAvoidIds = new Set();
 async function getOrCreateTodayMenu(forceRegen){
   const now = new Date();
   const key = todayKey(now);
   let history = await storeGet("historique-menus") || {};
+
+  // Une fois : on refait les menus des jours à venir avec le choix varié
+  if(!(await storeGet("menus-varies-v2"))){
+    Object.keys(history).forEach(k => { if(k > key) delete history[k]; });
+    await storeSet("historique-menus", history);
+    await storeSet("menus-varies-v2", true);
+  }
 
   if(history[key] && !forceRegen){
     return history[key];
@@ -1210,13 +1243,10 @@ async function getOrCreateTodayMenu(forceRegen){
   });
 
   const chosen = {};
+  history[key] = chosen;
   ["matin","midi","soir"].forEach(meal => {
     let pool = fgPool(meal, null);
-    let candidates = pool.filter(r => !recentIds.has(r.id) && !listAvoidIds.has(r.id));
-    if(candidates.length === 0) candidates = pool.filter(r => !listAvoidIds.has(r.id));
-    if(candidates.length === 0) candidates = pool;
-    const pick = candidates[Math.floor(Math.random()*candidates.length)];
-    chosen[meal] = pick.id;
+    chosen[meal] = mdjPickVaried(pool, key, history, meal, listAvoidIds).id;
   });
 
   history[key] = chosen;
@@ -1568,13 +1598,10 @@ async function getOrCreateMenuForDate(date){
   });
 
   const chosen = {};
+  history[key] = chosen;
   ["matin","midi","soir"].forEach(meal => {
     let pool = fgPool(meal, null);
-    let candidates = pool.filter(r => !recentIds.has(r.id) && !listAvoidIds.has(r.id));
-    if(candidates.length === 0) candidates = pool.filter(r => !listAvoidIds.has(r.id));
-    if(candidates.length === 0) candidates = pool;
-    const pick = candidates[Math.floor(Math.random()*candidates.length)];
-    chosen[meal] = pick.id;
+    chosen[meal] = mdjPickVaried(pool, key, history, meal, listAvoidIds).id;
   });
 
   history[key] = chosen;
@@ -3791,11 +3818,14 @@ const SPORT_RECIPES = [
  ingredients:[{n:"Cuisses de poulet",q:1,u:"piece",r:"meat_fish"},{n:"Riz",q:80,u:"g",r:"pantry"},{n:"Haricots verts",q:150,u:"g",r:"produce"}],
  steps:["Préchauffer le four à 200 °C.","Saler, poivrer la cuisse de poulet et la rôtir 35 min.","Cuire le riz dans l'eau bouillante salée et les haricots verts à la vapeur.","Servir le poulet avec le riz et les haricots verts."]},
 {id:"sp-d22",meal:"midi",name:"Salade pois chiches, œufs & tomates",temps:"15 min",photo:"🥗",kcal:540,proteines:30,
- ingredients:[{n:"Pois chiches",q:200,u:"g",r:"pantry"},{n:"Œufs",q:2,u:"piece",r:"dairy_eggs"},{n:"Tomates",q:2,u:"piece",r:"produce"},{n:"Oignon rouge",q:1,u:"piece",r:"produce"}],
+ ingredients:[{n:"Pois chiches",q:200,u:"g",r:"pantry"},{n:"Œufs",q:2,u:"piece",r:"dairy_eggs"},{n:"Tomates",q:1,u:"piece",r:"produce"},{n:"Oignon rouge",q:1,u:"piece",r:"produce"}],
  steps:["Cuire les œufs 10 min, les refroidir et les écaler.","Rincer et égoutter les pois chiches.","Couper les tomates en dés et émincer l'oignon rouge.","Mélanger le tout avec un filet d'huile d'olive, saler, poivrer et ajouter les œufs en quartiers."]},
 {id:"sp-d23",meal:"midi",name:"Wrap œufs brouillés, fromage blanc & crudités",temps:"10 min",photo:"🌯",kcal:450,proteines:28,
  ingredients:[{n:"Galette de blé",q:1,u:"piece",r:"bakery"},{n:"Œufs",q:2,u:"piece",r:"dairy_eggs"},{n:"Fromage blanc",q:100,u:"g",r:"dairy_eggs"},{n:"Carotte",q:1,u:"piece",r:"produce"},{n:"Salade",q:2,u:"leaf",r:"produce"}],
  steps:["Brouiller les œufs à la poêle à feu doux.","Râper la carotte.","Étaler le fromage blanc sur la galette, ajouter la salade, la carotte et les œufs.","Rouler bien serré et couper en deux."]},
+{id:"sp-d24",meal:"midi",name:"Riz, haricots rouges & œufs au plat",temps:"20 min",photo:"🍳",kcal:600,proteines:28,
+ ingredients:[{n:"Riz",q:80,u:"g",r:"pantry"},{n:"Haricots rouges",q:150,u:"g",r:"pantry"},{n:"Œufs",q:2,u:"piece",r:"dairy_eggs"},{n:"Oignon",q:1,u:"piece",r:"produce"},{n:"Tomates concassées",q:100,u:"g",r:"pantry"}],
+ steps:["Cuire le riz dans l'eau bouillante salée.","Faire revenir l'oignon émincé, ajouter les haricots rouges rincés et les tomates, mijoter 8 min.","Cuire les œufs au plat.","Servir le riz avec les haricots et les œufs par-dessus."]},
 {id:"sp-s19",meal:"soir",name:"Dahl de lentilles corail & riz",temps:"25 min",photo:"🍛",kcal:610,proteines:31,
  ingredients:[{n:"Lentilles corail",q:80,u:"g",r:"pantry"},{n:"Riz",q:60,u:"g",r:"pantry"},{n:"Tomates concassées",q:150,u:"g",r:"pantry"},{n:"Lait de coco",q:100,u:"ml",r:"pantry"},{n:"Oignon",q:1,u:"piece",r:"produce"},{n:"Pâte de curry",q:1,u:"tbsp",r:"pantry"},{n:"Fromage blanc",q:150,u:"g",r:"dairy_eggs"}],
  steps:["Faire revenir l'oignon émincé avec la pâte de curry 3 min.","Ajouter les lentilles corail rincées, les tomates, le lait de coco et 200 ml d'eau.","Laisser mijoter 15 min jusqu'à ce que les lentilles soient fondantes.","Cuire le riz en parallèle.","Servir le dahl avec le riz et une cuillère de fromage blanc."]},
@@ -3972,6 +4002,15 @@ const GROSSESSE_RECIPES = [
 {id:"gr-s17",meal:"soir",name:"Saumon bien cuit en papillote & riz",temps:"25 min",photo:"🐟",kcal:560,
  ingredients:[{n:"Pavé de saumon",q:150,u:"g",r:"meat_fish"},{n:"Citron",q:0.5,u:"piece",r:"produce"},{n:"Riz",q:70,u:"g",r:"pantry"}],
  steps:["Préchauffer le four à 200°C.","Envelopper le saumon avec citron dans du papier cuisson.","Cuire 18-20 min jusqu'à ce que la chair soit bien opaque à cœur, servir avec le riz."]},
+{id:"gr-d19",meal:"midi",name:"Soupe de lentilles corail & carottes, pain",temps:"25 min",photo:"🍲",kcal:420,
+ ingredients:[{n:"Lentilles corail",q:70,u:"g",r:"pantry"},{n:"Carotte",q:1,u:"piece",r:"produce"},{n:"Oignon",q:1,u:"piece",r:"produce"},{n:"Lait de coco",q:50,u:"ml",r:"pantry"},{n:"Pain",q:2,u:"slice",r:"bakery"}],
+ steps:["Faire revenir l'oignon émincé 3 min.","Ajouter les lentilles rincées, la carotte en rondelles et 500 ml d'eau.","Cuire 20 min à feu doux, ajouter le lait de coco et mixer.","Servir bien chaud avec le pain."]},
+{id:"gr-d20",meal:"midi",name:"Pâtes au jambon cuit & fromage frais pasteurisé",temps:"15 min",photo:"🍝",kcal:520,
+ ingredients:[{n:"Pâtes",q:100,u:"g",r:"pantry"},{n:"Jambon blanc cuit",q:2,u:"slice",r:"meat_fish"},{n:"Fromage frais pasteurisé",q:50,u:"g",r:"dairy_eggs"}],
+ steps:["Cuire les pâtes dans l'eau bouillante salée.","Couper le jambon en lanières.","Égoutter les pâtes et les mélanger avec le fromage frais et le jambon, réchauffer 2 min à feu doux.","Servir bien chaud."]},
+{id:"gr-d21",meal:"midi",name:"Omelette bien cuite aux pommes de terre",temps:"25 min",photo:"🍳",kcal:430,
+ ingredients:[{n:"Œufs",q:2,u:"piece",r:"dairy_eggs"},{n:"Pommes de terre",q:200,u:"g",r:"produce"},{n:"Oignon",q:1,u:"piece",r:"produce"}],
+ steps:["Couper les pommes de terre en petits dés et les faire dorer 15 min avec l'oignon.","Battre les œufs, saler, poivrer et les verser dessus.","Cuire à couvert jusqu'à ce que l'omelette soit entièrement prise, sans partie baveuse.","Servir chaud."]},
 {id:"gr-s18",meal:"soir",name:"Poêlée de crevettes bien cuites, riz & légumes",temps:"20 min",photo:"🍤",kcal:470,
  ingredients:[{n:"Crevettes",q:200,u:"g",r:"meat_fish"},{n:"Riz",q:70,u:"g",r:"pantry"},{n:"Courgette & poivron",q:150,u:"g",r:"produce"}],
  steps:["Cuire le riz selon les instructions.","Faire sauter les légumes 5 min.","Ajouter les crevettes, cuire jusqu'à ce qu'elles soient bien roses et cuites à cœur, servir avec le riz."]},
@@ -4092,7 +4131,7 @@ function sgToxo(){ return sgGet("grossesse", "toxo", "inconnu"); } // "immunisee
 // Recettes proposables : profil alimentaire (onglet Frigo) + toxoplasmose
 /* ---------------- Budget (Petit prix / Confort / Mixte) ---------------- */
 // Coût estimé d'une portion ; « petit prix » sous un seuil par catégorie.
-const SG_BUDGET_LIMIT = {sport:2.5, grossesse:1.8};
+const SG_BUDGET_LIMIT = {sport:2.5, grossesse:1.95};
 const sgCostCache = {};
 function sgRecipeCost(r){
   if(sgCostCache[r.id] === undefined) sgCostCache[r.id] = r.ingredients.reduce((t,i) => t + sgEstimatePrice(i), 0);
@@ -4161,12 +4200,10 @@ function sgPickMenuForDate(category, dateKey, history, forceRegen){
   last14.forEach(k => { const e = history[k]; if(e) Object.values(e).forEach(id => recentIds.add(id)); });
 
   const chosen = {};
+  history[dateKey] = chosen;
   ["matin","midi","soir"].forEach(meal => {
     const pool = sgMenuPool(category, meal, null);
-    let candidates = pool.filter(r => !recentIds.has(r.id) && !sgAvoidIds.has(r.id));
-    if(candidates.length === 0) candidates = pool.filter(r => !sgAvoidIds.has(r.id));
-    if(candidates.length === 0) candidates = pool;
-    chosen[meal] = candidates[Math.floor(Math.random()*candidates.length)].id;
+    chosen[meal] = mdjPickVaried(pool, dateKey, history, meal, sgAvoidIds).id;
   });
   history[dateKey] = chosen;
   return chosen;
@@ -4175,6 +4212,10 @@ function sgPickMenuForDate(category, dateKey, history, forceRegen){
 function sgGetOrCreateTodayMenu(category, forceRegen){
   const dateKey = sgTodayKey();
   let history = sgGet(category, "historique-menus", {});
+  if(!sgGet(category, "varies-v2", false)){
+    Object.keys(history).forEach(k => { if(k > dateKey) delete history[k]; });
+    sgSet(category, "varies-v2", true);
+  }
   const chosen = sgPickMenuForDate(category, dateKey, history, forceRegen);
   const allKeys = Object.keys(history).sort();
   if(allKeys.length > 60) delete history[allKeys[0]];
@@ -4439,7 +4480,7 @@ var SG_EXTRA_PRICES = {
   "riz complet cuit|g":0.003,"riz basmati|g":0.003,"riz rond|g":0.003,"pâtes complètes|g":0.003,"nouilles|g":0.005,"nouilles complètes|g":0.005,
   "nouilles de riz|g":0.006,"chapelure|g":0.004,"whey|scoop":0.9,"granola protéiné|g":0.012,"cacao non sucré|tsp":0.08,"vanille|pinch":0,
   "œuf entier|piece":0.3,"œuf|piece":0.3,"blancs d'œufs|piece":0.3,"pommes de terre|g":0.0015,"crème|ml":0.0035,"salade & tomate|piece":1.2,
-  "bœuf haché|g":0.011,"pois chiches|g":0.004,"lentilles corail|g":0.004,"galette de blé|piece":0.35,"bouillon de légumes|ml":0.0006,"pâte de curry|tbsp":0.3,"lait de coco|ml":0.0025,"feta|g":0.012,"ricotta|g":0.008,
+  "bœuf haché|g":0.011,"pois chiches|g":0.004,"haricots rouges|g":0.004,"lentilles corail|g":0.004,"galette de blé|piece":0.35,"bouillon de légumes|ml":0.0006,"pâte de curry|tbsp":0.3,"lait de coco|ml":0.0025,"feta|g":0.012,"ricotta|g":0.008,
 };
 function sgEstimatePrice(item){
   if(item.isVague) return 0;

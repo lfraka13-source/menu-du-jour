@@ -446,6 +446,10 @@
   .budget-label{font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:rgba(245,243,238,0.6);}
   .budget-row .scope-toggle{flex:1;margin-bottom:0;}
   .budget-row .scope-toggle button{padding:8px 6px;}
+  .budget-month-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 20px 0;font-size:13px;color:rgba(245,243,238,0.8);}
+  .budget-month-row .bm-field{display:inline-flex;align-items:center;gap:6px;}
+  .budget-month-row input{width:90px;padding:8px 10px;border-radius:10px;border:1px solid var(--chalk-line);background:transparent;color:inherit;font:inherit;font-size:15px;}
+  .budget-month-info{flex-basis:100%;margin:4px 0 0;font-size:12.5px;line-height:1.4;}
   .scope-toggle button{
     flex:1;padding:10px 8px;border-radius:20px;
     font-family:'Work Sans',sans-serif;font-size:13px;font-weight:600;
@@ -579,7 +583,7 @@
     <button data-tab="mois">Mois</button>
     <button data-tab="courses">Courses</button>
     <button data-tab="frigo">Frigo</button>
-  </nav><div class="budget-row"><span class="budget-label" id="budget-label">Budget</span><div class="scope-toggle" id="budget-toggle"><button data-budget="bas">Petit prix</button><button data-budget="moyen">Confort</button><button class="active" data-budget="mixte">Mixte</button></div></div>
+  </nav><div class="budget-row"><span class="budget-label" id="budget-label">Budget</span><div class="scope-toggle" id="budget-toggle"><button data-budget="bas">Petit prix</button><button data-budget="moyen">Confort</button><button class="active" data-budget="mixte">Mixte</button></div></div><div class="budget-month-row"><label for="budget-month-input" id="budget-month-label">Ou mon budget courses du mois :</label><span class="bm-field"><input type="number" id="budget-month-input" inputmode="numeric" min="0" step="10" placeholder="ex : 400"> €</span><p id="budget-month-info" class="budget-month-info hidden"></p></div>
 
   <main>
     <section id="tab-menu">
@@ -871,6 +875,66 @@ const RECIPES = [
 {id:"s22",budget:"moyen",meal:"soir",name:"Poulet à la crème & champignons, riz",temps:"30 min",photo:"🍗",kcal:610,
  ingredients:[{n:"Blanc de poulet",q:300,u:"g",r:"meat_fish"},{n:"Champignons",q:250,u:"g",r:"produce"},{n:"Crème fraîche",q:150,u:"ml",r:"dairy_eggs"},{n:"Oignon",q:1,u:"piece",r:"produce"},{n:"Riz",q:150,u:"g",r:"pantry"}],
  steps:["Cuire le riz.","Couper le poulet en morceaux et le faire dorer 6 min.","Ajouter l'oignon et les champignons émincés, cuire 5 min.","Verser la crème, saler, poivrer et laisser mijoter 5 min. Servir avec le riz."]},
+{id:"m23",budget:"bas",meal:"matin",name:"Riz au lait maison",temps:"35 min",photo:"🍚",kcal:260,
+ ingredients:[{n:"Riz",q:60,u:"g",r:"pantry"},{n:"Lait",q:500,u:"ml",r:"dairy_eggs"},{n:"Sucre",q:2,u:"tbsp",r:"pantry"}],
+ steps:["Porter le lait à frémissement avec le sucre.","Ajouter le riz et cuire 30 min à feu très doux en remuant souvent.","Laisser tiédir et servir, chaud ou froid."]},
+{id:"m24",budget:"bas",meal:"matin",name:"Semoule au lait",temps:"10 min",photo:"🥣",kcal:250,
+ ingredients:[{n:"Semoule",q:60,u:"g",r:"pantry"},{n:"Lait",q:500,u:"ml",r:"dairy_eggs"},{n:"Sucre",q:2,u:"tbsp",r:"pantry"}],
+ steps:["Faire chauffer le lait avec le sucre.","Verser la semoule en pluie en remuant.","Cuire 5 min à feu doux jusqu'à épaississement et servir."]},
+{id:"d23",budget:"bas",meal:"midi",name:"Soupe de lentilles corail & carottes",temps:"25 min",photo:"🍲",kcal:420,
+ ingredients:[{n:"Lentilles corail",q:150,u:"g",r:"pantry"},{n:"Carottes",q:2,u:"piece",r:"produce"},{n:"Oignon",q:1,u:"piece",r:"produce"},{n:"Pain",q:2,u:"slice",r:"bakery"}],
+ steps:["Faire revenir l'oignon émincé 3 min dans un peu d'huile.","Ajouter les lentilles rincées, les carottes en rondelles et 1 litre d'eau.","Cuire 20 min, saler, poivrer et mixer.","Servir avec le pain."]},
+{id:"d24",budget:"bas",meal:"midi",name:"Omelette aux pommes de terre",temps:"30 min",photo:"🍳",kcal:450,
+ ingredients:[{n:"Œufs",q:4,u:"piece",r:"dairy_eggs"},{n:"Pommes de terre",q:400,u:"g",r:"produce"},{n:"Oignon",q:1,u:"piece",r:"produce"}],
+ steps:["Couper les pommes de terre en fines tranches et l'oignon en lamelles.","Les faire cuire 15 min à la poêle avec de l'huile, à feu moyen.","Battre les œufs, saler, poivrer, et les verser sur les pommes de terre.","Cuire 5 min à couvert, retourner l'omelette et cuire encore 3 min."]},
+{id:"d25",budget:"bas",meal:"midi",name:"Pâtes aux courgettes & emmental",temps:"15 min",photo:"🍝",kcal:520,
+ ingredients:[{n:"Pâtes",q:200,u:"g",r:"pantry"},{n:"Courgette",q:1,u:"piece",r:"produce"},{n:"Emmental râpé",q:40,u:"g",r:"dairy_eggs"},{n:"Ail",q:1,u:"clove",r:"produce"}],
+ steps:["Cuire les pâtes dans l'eau bouillante salée.","Couper la courgette en dés et la faire revenir 8 min avec l'ail.","Mélanger les pâtes égouttées avec la courgette.","Parsemer d'emmental et servir."]},
+{id:"d26",budget:"bas",meal:"midi",name:"Riz aux haricots rouges & tomates",temps:"25 min",photo:"🍛",kcal:500,
+ ingredients:[{n:"Riz",q:150,u:"g",r:"pantry"},{n:"Haricots rouges",q:1,u:"can",r:"pantry"},{n:"Tomates concassées",q:200,u:"g",r:"pantry"},{n:"Oignon",q:1,u:"piece",r:"produce"}],
+ steps:["Cuire le riz.","Faire revenir l'oignon émincé 3 min.","Ajouter les haricots rouges rincés et les tomates, laisser mijoter 10 min, saler, poivrer.","Servir avec le riz."]},
+{id:"d27",budget:"bas",meal:"midi",name:"Crêpes salées jambon-fromage",temps:"30 min",photo:"🥞",kcal:560,
+ ingredients:[{n:"Farine",q:125,u:"g",r:"pantry"},{n:"Œufs",q:2,u:"piece",r:"dairy_eggs"},{n:"Lait",q:250,u:"ml",r:"dairy_eggs"},{n:"Jambon",q:2,u:"slice",r:"meat_fish"},{n:"Emmental râpé",q:40,u:"g",r:"dairy_eggs"}],
+ steps:["Mélanger la farine, les œufs et le lait jusqu'à obtenir une pâte lisse, saler.","Cuire les crêpes une à une dans une poêle huilée.","Garnir chaque crêpe de jambon et de fromage, plier et laisser fondre 1 min.","Servir chaud."]},
+{id:"d28",budget:"bas",meal:"midi",name:"Semoule aux légumes & pois chiches",temps:"25 min",photo:"🥘",kcal:520,
+ ingredients:[{n:"Semoule",q:150,u:"g",r:"pantry"},{n:"Pois chiches",q:1,u:"can",r:"pantry"},{n:"Carottes",q:2,u:"piece",r:"produce"},{n:"Oignon",q:1,u:"piece",r:"produce"}],
+ steps:["Faire revenir l'oignon et les carottes en rondelles 5 min.","Ajouter les pois chiches rincés et un verre d'eau, cuire 10 min.","Préparer la semoule avec le même volume d'eau bouillante salée, couvrir 5 min puis égrainer.","Servir la semoule avec les légumes et les pois chiches."]},
+{id:"d29",budget:"bas",meal:"midi",name:"Velouté de carottes & pommes de terre",temps:"30 min",photo:"🥕",kcal:360,
+ ingredients:[{n:"Carottes",q:4,u:"piece",r:"produce"},{n:"Pommes de terre",q:300,u:"g",r:"produce"},{n:"Oignon",q:1,u:"piece",r:"produce"},{n:"Crème fraîche",q:50,u:"ml",r:"dairy_eggs"},{n:"Pain",q:2,u:"slice",r:"bakery"}],
+ steps:["Éplucher et couper les légumes en morceaux.","Les cuire 25 min dans 1 litre d'eau salée avec l'oignon.","Mixer avec la crème fraîche.","Servir avec le pain."]},
+{id:"d30",budget:"bas",meal:"midi",name:"Pain perdu salé au fromage & salade",temps:"15 min",photo:"🧀",kcal:480,
+ ingredients:[{n:"Pain rassis",q:4,u:"slice",r:"bakery"},{n:"Œufs",q:2,u:"piece",r:"dairy_eggs"},{n:"Lait",q:150,u:"ml",r:"dairy_eggs"},{n:"Emmental râpé",q:40,u:"g",r:"dairy_eggs"},{n:"Salade",q:4,u:"leaf",r:"produce"}],
+ steps:["Battre les œufs avec le lait, saler, poivrer.","Tremper les tranches de pain dans le mélange.","Les dorer 3 min de chaque côté à la poêle, parsemer de fromage en fin de cuisson.","Servir avec la salade."]},
+{id:"s23",budget:"bas",meal:"soir",name:"Dahl de lentilles corail & riz",temps:"30 min",photo:"🍛",kcal:560,
+ ingredients:[{n:"Lentilles corail",q:150,u:"g",r:"pantry"},{n:"Riz",q:120,u:"g",r:"pantry"},{n:"Lait de coco",q:200,u:"ml",r:"pantry"},{n:"Tomates concassées",q:200,u:"g",r:"pantry"},{n:"Oignon",q:1,u:"piece",r:"produce"},{n:"Pâte de curry",q:1,u:"tbsp",r:"pantry"}],
+ steps:["Faire revenir l'oignon émincé avec la pâte de curry 3 min.","Ajouter les lentilles rincées, les tomates, le lait de coco et 400 ml d'eau.","Laisser mijoter 20 min jusqu'à ce que les lentilles soient fondantes.","Servir avec le riz cuit à part."]},
+{id:"s24",budget:"bas",meal:"soir",name:"Pâtes au thon & sauce tomate",temps:"20 min",photo:"🍝",kcal:580,
+ ingredients:[{n:"Pâtes",q:200,u:"g",r:"pantry"},{n:"Thon en boîte",q:0.5,u:"can",r:"pantry"},{n:"Tomates concassées",q:300,u:"g",r:"pantry"},{n:"Oignon",q:1,u:"piece",r:"produce"}],
+ steps:["Cuire les pâtes.","Faire revenir l'oignon émincé, ajouter les tomates et laisser mijoter 10 min.","Ajouter le thon émietté et réchauffer 2 min.","Mélanger avec les pâtes et servir."]},
+{id:"s25",budget:"bas",meal:"soir",name:"Galettes de pommes de terre & œuf au plat",temps:"30 min",photo:"🥔",kcal:520,
+ ingredients:[{n:"Pommes de terre",q:500,u:"g",r:"produce"},{n:"Œufs",q:3,u:"piece",r:"dairy_eggs"},{n:"Oignon",q:1,u:"piece",r:"produce"},{n:"Farine",q:20,u:"g",r:"pantry"}],
+ steps:["Râper les pommes de terre et l'oignon, bien les presser pour retirer l'eau.","Mélanger avec 1 œuf et la farine, saler, poivrer.","Former des galettes et les dorer 5 min de chaque côté à la poêle.","Servir avec les autres œufs cuits au plat."]},
+{id:"s26",budget:"bas",meal:"soir",name:"Riz cantonais maison",temps:"20 min",photo:"🍚",kcal:560,
+ ingredients:[{n:"Riz",q:150,u:"g",r:"pantry"},{n:"Œufs",q:3,u:"piece",r:"dairy_eggs"},{n:"Jambon",q:1,u:"slice",r:"meat_fish"},{n:"Petits pois",q:150,u:"g",r:"frozen"},{n:"Sauce soja",q:1,u:"tbsp",r:"pantry"}],
+ steps:["Cuire le riz et le laisser refroidir un peu.","Brouiller les œufs à la poêle et réserver.","Faire sauter le riz avec les petits pois et le jambon en dés 5 min.","Ajouter les œufs et la sauce soja, mélanger et servir."]},
+{id:"s27",budget:"bas",meal:"soir",name:"Soupe de pois cassés & croûtons",temps:"45 min",photo:"🍲",kcal:480,
+ ingredients:[{n:"Pois cassés",q:200,u:"g",r:"pantry"},{n:"Carottes",q:2,u:"piece",r:"produce"},{n:"Oignon",q:1,u:"piece",r:"produce"},{n:"Croûtons",q:30,u:"g",r:"bakery"}],
+ steps:["Rincer les pois cassés.","Les cuire 40 min dans 1,2 litre d'eau avec les carottes et l'oignon en morceaux.","Saler, poivrer et mixer.","Servir avec les croûtons."]},
+{id:"s28",budget:"bas",meal:"soir",name:"Pizza maison tomate-mozzarella",temps:"40 min",photo:"🍕",kcal:650,
+ ingredients:[{n:"Farine",q:250,u:"g",r:"pantry"},{n:"Levure boulangère",q:1,u:"packet",r:"pantry"},{n:"Sauce tomate",q:150,u:"ml",r:"pantry"},{n:"Mozzarella",q:125,u:"g",r:"dairy_eggs"}],
+ steps:["Mélanger la farine, la levure, 15 cl d'eau tiède, 1 cs d'huile et une pincée de sel ; pétrir 5 min.","Laisser reposer 20 min puis étaler la pâte sur une plaque.","Étaler la sauce tomate et la mozzarella en morceaux.","Cuire 15 min à 240 °C."]},
+{id:"s29",budget:"bas",meal:"soir",name:"Purée maison & œufs au plat",temps:"30 min",photo:"🥔",kcal:520,
+ ingredients:[{n:"Pommes de terre",q:600,u:"g",r:"produce"},{n:"Lait",q:150,u:"ml",r:"dairy_eggs"},{n:"Beurre",q:20,u:"g",r:"dairy_eggs"},{n:"Œufs",q:4,u:"piece",r:"dairy_eggs"}],
+ steps:["Cuire les pommes de terre 20 min à l'eau salée.","Les écraser avec le lait chaud et le beurre, saler, poivrer.","Cuire les œufs au plat.","Servir les œufs sur la purée."]},
+{id:"s30",budget:"bas",meal:"soir",name:"Frittata courgette & fromage",temps:"25 min",photo:"🍳",kcal:430,
+ ingredients:[{n:"Œufs",q:5,u:"piece",r:"dairy_eggs"},{n:"Courgette",q:1,u:"piece",r:"produce"},{n:"Emmental râpé",q:30,u:"g",r:"dairy_eggs"}],
+ steps:["Couper la courgette en fines rondelles et la faire revenir 8 min.","Battre les œufs avec le fromage, saler, poivrer.","Verser sur la courgette et cuire à feu doux 8 min à couvert.","Servir chaud ou froid."]},
+{id:"s31",budget:"bas",meal:"soir",name:"Couscous végétarien aux pois chiches",temps:"35 min",photo:"🥘",kcal:560,
+ ingredients:[{n:"Semoule",q:150,u:"g",r:"pantry"},{n:"Pois chiches",q:1,u:"can",r:"pantry"},{n:"Carottes",q:2,u:"piece",r:"produce"},{n:"Courgette",q:1,u:"piece",r:"produce"},{n:"Bouillon de légumes",q:1,u:"cube",r:"pantry"}],
+ steps:["Couper les carottes et la courgette en tronçons.","Les cuire 20 min dans 1 litre d'eau avec le bouillon cube.","Ajouter les pois chiches rincés et cuire 5 min.","Préparer la semoule à l'eau bouillante et servir avec les légumes et le bouillon."]},
+{id:"s32",budget:"bas",meal:"soir",name:"Soupe à l'oignon gratinée",temps:"45 min",photo:"🧅",kcal:450,
+ ingredients:[{n:"Oignon",q:4,u:"piece",r:"produce"},{n:"Pain rassis",q:4,u:"slice",r:"bakery"},{n:"Emmental râpé",q:50,u:"g",r:"dairy_eggs"},{n:"Bouillon de légumes",q:1,u:"cube",r:"pantry"}],
+ steps:["Émincer les oignons et les faire dorer 20 min à feu doux dans un peu d'huile.","Ajouter 1 litre d'eau et le bouillon cube, cuire 15 min.","Verser dans des bols allant au four, poser le pain et le fromage.","Gratiner 5 min sous le grill."]},
 {id:"s18",budget:"moyen",meal:"soir",name:"Couscous poulet-légumes",temps:"40 min",photo:"🍛",kcal:530,
  ingredients:[{n:"Cuisses de poulet",q:2,u:"piece",r:"meat_fish"},{n:"Courgette",q:0.5,u:"piece",r:"produce"},{n:"Carotte",q:1,u:"piece",r:"produce"},{n:"Pois chiches",q:0.5,u:"can",r:"pantry"},{n:"Semoule à couscous",q:100,u:"g",r:"pantry"}],
  steps:["Couper la courgette et les carottes en gros tronçons.","Dans une grande cocotte, faire dorer les cuisses de poulet 5 min sur toutes les faces.","Couvrir d'eau ou de bouillon, ajouter les carottes, saler, poivrer, ajouter éventuellement des épices à couscous.","Laisser mijoter 20 min, puis ajouter la courgette et les pois chiches égouttés, poursuivre la cuisson 10 min.","Préparer la semoule à couscous en versant de l'eau chaude (ou du bouillon chaud) à niveau égal, couvrir 5 min puis égrainer à la fourchette avec un peu d'huile.","Servir la semoule surmontée du poulet, des légumes et arrosée d'un peu de bouillon."]},
@@ -1462,6 +1526,10 @@ function formatQty(item){
 // Valeurs = prix par gramme/ml pour les unités g/ml, prix par unité pour les autres (pièce, tranche, cs, etc.)
 const PRICE_DB = {
   "abricots secs|g":0.008,
+  "lentilles corail|g":0.004,
+  "petits pois|g":0.003,
+  "pois cassés|g":0.003,
+  "levure boulangère|packet":0.25,
   "amandes|g":0.012,
   "beurre|g":0.007,
   "blanc de poulet cuit|g":0.013,
@@ -1987,7 +2055,8 @@ async function checkOwnerAccess(){
   document.getElementById("settings-btn").classList.toggle("hidden", !isOwner);
 }
 
- let budgetPref = "mixte"; 
+ let budgetPref = "mixte";
+var monthBudget = 0; // budget courses du mois en € (0 = pas de budget) 
 
 async function render(){
   await captureAuthRedirect();
@@ -2006,14 +2075,16 @@ async function render(){
     document.getElementById("settings-status").textContent = t('settingsSaved');
   }
 
-  budgetPref = await storeGet("budget-pref") || "mixte";   document.querySelectorAll("#budget-toggle button").forEach(b => b.classList.toggle("active", b.dataset.budget === budgetPref));    servings = await storeGet("servings-pref");
+  budgetPref = await storeGet("budget-pref") || "mixte"; monthBudget = Number(await storeGet("budget-mensuel")) || 0; if(monthBudget>0){ document.getElementById("budget-month-input").value = monthBudget; budgetPref = "mixte"; }   document.querySelectorAll("#budget-toggle button").forEach(b => b.classList.toggle("active", b.dataset.budget === budgetPref));    servings = await storeGet("servings-pref");
   if(!servings) servings = DEFAULT_SERVINGS;
   document.getElementById("servings-count").textContent = servings;
+  if(monthBudget>0) document.querySelectorAll("#budget-toggle button").forEach(b => b.classList.remove("active"));
 
   await loadRecipeSelection();
 
   currentMenu = await getOrCreateTodayMenu(false);
   renderMealCards();
+  mdjRenderBudgetInfo();
 
   shoppingScope = await storeGet("courses-scope") || "today";
   document.querySelectorAll("#courses-content .scope-toggle button").forEach(b => b.classList.toggle("active", b.dataset.scope === shoppingScope));
@@ -2165,6 +2236,8 @@ function renderListPeriod(){
   const start = checkedKey.split("-").slice(-3).join("-");
   document.getElementById("list-period-text").textContent = "📅 " + formatListPeriod(start);
   document.getElementById("new-list-btn").textContent = lang==="fr" ? "🔄 Nouvelle liste" : "🔄 New list";
+  const bml = document.getElementById("budget-month-label"); if(bml) bml.textContent = lang==="fr" ? "Ou mon budget courses du mois :" : "Or my monthly grocery budget:";
+  if(typeof mdjRenderBudgetInfo === "function") mdjRenderBudgetInfo();
 }
 
 async function renderShoppingList(){
@@ -2332,6 +2405,39 @@ document.querySelectorAll(".mf-input").forEach(cb => {
   cb.addEventListener("change", () => setMealSelection(cb.dataset.meal, cb.checked));
 });
 
+
+// Budget mensuel : on refait les menus à venir pour tenir le budget
+function mdjRenderBudgetInfo(){
+  const el = document.getElementById("budget-month-info");
+  if(!el) return;
+  if(!(monthBudget > 0)){ el.classList.add("hidden"); el.textContent = ""; return; }
+  const pools = {}; ["matin","midi","soir"].forEach(m => pools[m] = fgPool(m, null));
+  const est = mdjBudgetEstimate(pools, r => mdjRecipeCost(r)/BASE_SERVINGS, servings);
+  el.textContent = mdjBudgetInfoText(monthBudget, est, servings, lang==="fr");
+  el.classList.remove("hidden");
+}
+async function mdjApplyMonthBudget(){
+  let history = await storeGet("historique-menus") || {};
+  const todayStr = todayKey(new Date());
+  Object.keys(history).forEach(k => { if(k > todayStr) delete history[k]; });
+  await storeSet("historique-menus", history);
+  currentMenu = await getOrCreateTodayMenu(true);
+  renderMealCards();
+  await resetCheckedState();
+  renderShoppingList();
+  renderWeekTable();
+  renderMonthTable();
+  mdjRenderBudgetInfo();
+}
+document.getElementById("budget-month-input").addEventListener("change", async e => {
+  const v = Math.max(0, Math.round(Number(e.target.value) || 0));
+  monthBudget = v;
+  e.target.value = v || "";
+  await storeSet("budget-mensuel", v);
+  if(v > 0){ budgetPref = "mixte"; await storeSet("budget-pref", "mixte"); document.querySelectorAll("#budget-toggle button").forEach(b => b.classList.remove("active")); }
+  else document.querySelectorAll("#budget-toggle button").forEach(b => b.classList.toggle("active", b.dataset.budget === budgetPref));
+  await mdjApplyMonthBudget();
+});
 document.getElementById("servings-minus").addEventListener("click", async () => {
   if(servings <= 1) return;
   servings -= 1;
@@ -2341,6 +2447,7 @@ document.getElementById("servings-minus").addEventListener("click", async () => 
   renderShoppingList();
   renderWeekTable();
   renderMonthTable();
+  if(monthBudget > 0) await mdjApplyMonthBudget();
 });
 document.getElementById("servings-plus").addEventListener("click", async () => {
   if(servings >= 8) return;
@@ -2351,6 +2458,7 @@ document.getElementById("servings-plus").addEventListener("click", async () => {
   renderShoppingList();
   renderWeekTable();
   renderMonthTable();
+  if(monthBudget > 0) await mdjApplyMonthBudget();
 });
 
 document.getElementById("regen-btn").addEventListener("click", async () => {
@@ -2367,6 +2475,8 @@ document.getElementById("regen-btn").addEventListener("click", async () => {
     budgetPref = btn.dataset.budget;
     document.querySelectorAll("#budget-toggle button").forEach(b => b.classList.toggle("active", b === btn));
     await storeSet("budget-pref", budgetPref);
+    monthBudget = 0; await storeSet("budget-mensuel", 0);
+    document.getElementById("budget-month-input").value = ""; mdjRenderBudgetInfo();
     let history = await storeGet("historique-menus") || {};
    const todayStr = todayKey(new Date());
    Object.keys(history).forEach(k => { if(k > todayStr) delete history[k]; });
@@ -2673,6 +2783,34 @@ function fgAllowed(recipe){ return fgRecipeConflicts(recipe).length === 0; }
 function fgHasProfile(){ const p = fgProfile(); return p.ex.length>0 || p.custom.length>0; }
 
 // Pool de recettes pour un repas, en respectant profil puis budget.
+// ---------- Budget courses mensuel (ex : 400 € pour 4) ----------
+// On garde les recettes les moins chères jusqu'à tenir le budget, avec
+// au moins 15 recettes par repas pour la variété (max 2 fois par mois).
+var MDJ_MEAL_SHARE = {matin:0.2, midi:0.4, soir:0.4};
+function mdjAvg(list, f){ return list.length ? list.reduce((t,r) => t + f(r), 0)/list.length : 0; }
+function mdjBudgetPool(pool, costPP, meal, monthly, persons){
+  if(!monthly || monthly <= 0 || !pool.length) return null;
+  const target = monthly/30/Math.max(1,persons)*(MDJ_MEAL_SHARE[meal]||0.33);
+  const sorted = pool.slice().sort((a,b) => costPP(a) - costPP(b));
+  let sel = sorted.filter(r => costPP(r) <= target*1.25);
+  if(sel.length < 15) sel = sorted.slice(0, Math.min(15, sorted.length));
+  while(sel.length > 15 && mdjAvg(sel, costPP) > target) sel.pop();
+  return sel;
+}
+// Coût estimé du mois avec les recettes retenues
+function mdjBudgetEstimate(pools, costPP, persons){
+  return ["matin","midi","soir"].reduce((t,m) => t + mdjAvg(pools[m]||[], costPP), 0) * 30 * Math.max(1,persons);
+}
+function mdjBudgetInfoText(monthly, estimate, persons, fr){
+  const e = Math.round(estimate/5)*5;
+  if(estimate <= monthly*1.05){
+    return fr ? `✅ Menus adaptés : environ ${e} € par mois pour ${persons} pers. (hors sel, huile, épices).`
+              : `✅ Menus adapted: about ${e} € per month for ${persons} (excluding salt, oil, spices).`;
+  }
+  return fr ? `⚠️ Budget très serré : avec nos recettes les moins chères, compte environ ${e} € par mois pour ${persons} pers. On a choisi les menus les plus économiques possibles.`
+            : `⚠️ Very tight budget: with our cheapest recipes, expect about ${e} € per month for ${persons}. We picked the cheapest menus possible.`;
+}
+
 // Pool de recettes pour un repas, en respectant le profil puis le budget.
 // Au moins 15 recettes par repas (pour ne pas servir un plat plus de 2 fois
 // par mois) : si le budget choisi n'en a pas assez, on complète avec les
@@ -2683,6 +2821,10 @@ function fgPool(meal, excludeId){
   const base = RECIPES.filter(r => r.meal === meal && r.id !== excludeId);
   const allowed = base.filter(fgAllowed);
   const list = allowed.length ? allowed : base;
+  if(monthBudget > 0){
+    const sel = mdjBudgetPool(list, r => mdjRecipeCost(r)/BASE_SERVINGS, meal, monthBudget, servings);
+    if(sel) return sel;
+  }
   if(budgetPref === "mixte") return list;
   const inBudget = list.filter(r => r.budget === budgetPref);
   if(inBudget.length >= MDJ_MIN_POOL) return inBudget;
@@ -4191,7 +4333,13 @@ function sgRecipeCost(r){
   return sgCostCache[r.id];
 }
 function sgBudget(category){ return sgGet(category, "budget", "mixte"); }
+function sgMonthBudget(category){ return Number(sgGet(category, "budget-mensuel", 0)) || 0; }
 function sgBudgetFilter(category, pool){
+  const mb = sgMonthBudget(category);
+  if(mb > 0 && pool.length){
+    const sel = mdjBudgetPool(pool, sgRecipeCost, pool[0].meal, mb, sgState[category].servings || 1);
+    if(sel) return sel;
+  }
   const b = sgBudget(category);
   if(b === "mixte") return pool;
   const lim = SG_BUDGET_LIMIT[category];
@@ -4205,13 +4353,51 @@ function sgBudgetFilter(category, pool){
 function sgBudgetHTML(category){
   const b = sgBudget(category);
   const fr = SG_LANG === "fr";
-  const btn = (v, l) => `<button data-sg-budget="${v}" class="${b===v?"active":""}">${l}</button>`;
-  return `<div class="budget-row sg-budget-row"><span class="budget-label">Budget</span><div class="scope-toggle">${btn("bas", fr?"Petit prix":"Budget")}${btn("moyen", fr?"Confort":"Comfort")}${btn("mixte", fr?"Mixte":"Mixed")}</div></div>`;
+  const mbOn = sgMonthBudget(category) > 0;
+  const btn = (v, l) => `<button data-sg-budget="${v}" class="${(!mbOn && b===v)?"active":""}">${l}</button>`;
+  const mb = sgMonthBudget(category);
+  return `<div class="budget-row sg-budget-row"><span class="budget-label">Budget</span><div class="scope-toggle">${btn("bas", fr?"Petit prix":"Budget")}${btn("moyen", fr?"Confort":"Comfort")}${btn("mixte", fr?"Mixte":"Mixed")}</div></div>
+  <div class="budget-month-row sg-bm-row"><label>${fr?"Ou mon budget courses du mois :":"Or my monthly grocery budget:"}</label><span class="bm-field"><input type="number" class="sg-bm-input" inputmode="numeric" min="0" step="10" placeholder="${fr?"ex : 400":"e.g. 400"}" value="${mb||""}"> €</span><p class="budget-month-info sg-bm-info hidden"></p></div>`;
+}
+function sgRenderBudgetInfo(category, overlay){
+  const el = overlay.querySelector(".sg-bm-info");
+  if(!el) return;
+  const mb = sgMonthBudget(category);
+  if(!(mb > 0)){ el.classList.add("hidden"); return; }
+  const pools = {}; ["matin","midi","soir"].forEach(m => pools[m] = sgMenuPool(category, m, null));
+  const n = sgState[category].servings || 1;
+  el.textContent = mdjBudgetInfoText(mb, mdjBudgetEstimate(pools, sgRecipeCost, n), n, SG_LANG === "fr");
+  el.classList.remove("hidden");
+}
+function sgRegenForBudget(category, overlay){
+  const history = sgGet(category, "historique-menus", {});
+  const today = sgTodayKey();
+  Object.keys(history).forEach(k => { if(k >= today) delete history[k]; });
+  sgSet(category, "historique-menus", history);
+  sgGetOrCreateTodayMenu(category, false);
+  sgRenderMealCards(category, overlay);
+  sgRenderWeekTable(category, overlay);
+  sgRenderMonthTable(category, overlay);
+  sgRenderShoppingList(category, overlay);
+  sgRenderBudgetInfo(category, overlay);
 }
 function sgBindBudget(category, overlay){
+  const inp = overlay.querySelector(".sg-bm-input");
+  if(inp) inp.addEventListener("change", () => {
+    const v = Math.max(0, Math.round(Number(inp.value) || 0));
+    inp.value = v || "";
+    sgSet(category, "budget-mensuel", v);
+    const b = sgBudget(category);
+    overlay.querySelectorAll("[data-sg-budget]").forEach(x => x.classList.toggle("active", !v && x.dataset.sgBudget === b));
+    sgRegenForBudget(category, overlay);
+  });
+  sgRenderBudgetInfo(category, overlay);
   overlay.querySelectorAll("[data-sg-budget]").forEach(btn => btn.addEventListener("click", () => {
     sgSet(category, "budget", btn.dataset.sgBudget);
+    sgSet(category, "budget-mensuel", 0);
+    if(inp) inp.value = "";
     overlay.querySelectorAll("[data-sg-budget]").forEach(b => b.classList.toggle("active", b === btn));
+    sgRenderBudgetInfo(category, overlay);
     // On refait les menus à venir avec le nouveau budget
     const history = sgGet(category, "historique-menus", {});
     const today = sgTodayKey();
@@ -4834,10 +5020,12 @@ function sgOpenModal(category){
     if(sgState[category].servings <= 1) return;
     sgState[category].servings -= 1;
     sgRenderMealCards(category, overlay);
+    if(sgMonthBudget(category) > 0) sgRegenForBudget(category, overlay);
   });
   overlay.querySelector(".sg-servings-plus").addEventListener("click", () => {
     sgState[category].servings += 1;
     sgRenderMealCards(category, overlay);
+    if(sgMonthBudget(category) > 0) sgRegenForBudget(category, overlay);
   });
 
   overlay.querySelectorAll(".sg-scope-toggle button").forEach(btn => {
@@ -4908,7 +5096,8 @@ function sgInjectStyles(){
     .sg-toxo-btns button.on{background:#6B4066;border-color:#6B4066;}
     .sg-toxo-tip{font-size:12px;line-height:1.45;opacity:0.85;margin:8px 0 0;}
     .sg-tabs{padding:0 20px;}
-    .sg-budget-row{padding:4px 20px 10px;}
+    .sg-budget-row{padding:4px 20px 0;}
+    .sg-bm-row{padding:8px 20px 10px;}
     .sg-main{padding:18px 20px 30px;}
     .sg-photo-tile{font-size:34px;line-height:1;margin-bottom:8px;}
     .sg-photo-tile.small{font-size:26px;margin-bottom:6px;}

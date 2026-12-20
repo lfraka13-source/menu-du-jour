@@ -2613,12 +2613,16 @@ async function fgApplyProfileToMenus(){
 
 /* ---------- garde-manger ---------- */
 function fgSingular(s){ return fgNorm(s).split(" ").map(w => w.length>3 ? w.replace(/(s|x)$/,"") : w).join(" "); }
+// Mots trop vagues : « fromage » ne veut pas dire qu'on a du fromage blanc,
+// de la feta ou du râpé. Ils ne comptent que pour un ingrédient identique.
+const FG_GENERIC = ["fromage","sauce","viande","poisson","charcuterie","legume","fruit","epice","herbe","reste de plat","reste","condiment","produit laitier","laitage"];
 function fgInPantry(name){
   const A = fgSingular(name);
   return fgPantry().some(item => {
     const P = fgSingular(item);
     if(!P) return false;
     if(A === P) return true;
+    if(FG_GENERIC.includes(P) || FG_GENERIC.includes(A)) return false;
     if(A.startsWith(P+" ") && !A.slice(P.length).includes(" de ") && !/ (concassee|fume|sec|seche|en boite)$/.test(A)) return true;
     if(P.startsWith(A+" ")) return true;
     return false;

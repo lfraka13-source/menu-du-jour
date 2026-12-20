@@ -71,7 +71,25 @@ function cleanList(list, max, maxLen) {
     .slice(0, max);
 }
 
-async function askClaude(system, content, maxTokens, model) {
+// Appel à Claude avec un "outil" forcé : la réponse arrive toujours en JSON
+// valide (plus de recettes cassées par une apostrophe ou un guillemet).
+// En cas d'échec passager, on réessaie une fois, puis avec le modèle de base.
+async function askClaude(system, content, maxTokens, model, schema) {
+  const models = [model || MODEL, model || MODEL];
+  if (models[0] !== MODEL) models.push(MODEL);
+  let lastErr;
+  for (const m of models) {
+    try {
+      return await callClaude(system, content, maxTokens, m, schema);
+    } catch (err) {
+      lastErr = err;
+      console.error("Tentative IA échouée (" + m + ") :", err.message);
+    }
+  }
+  throw lastErr;
+}
+
+async function callClaude(system, content, maxTokens, model, schema) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -80,9 +98,11 @@ async function askClaude(system, content, maxTokens, model) {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: model || MODEL,
+      model,
       max_tokens: maxTokens,
       system,
+      tools: [{ name: "repondre", description: "Renvoie la réponse structurée.", input_schema: schema }],
+      tool_choice: { type: "tool", name: "repondre" },
       messages: [{ role: "user", content }],
     }),
   });
@@ -91,12 +111,39 @@ async function askClaude(system, content, maxTokens, model) {
     throw new Error(`Anthropic ${res.status}: ${txt.slice(0, 300)}`);
   }
   const data = await res.json();
+  const block = (data.content || []).find((b) => b.type === "tool_use");
+  if (block && block.input && typeof block.input === "object") return block.input;
+  // Repli : JSON écrit en texte
   const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("Réponse IA sans JSON");
+  if (start < 0 || end <= start) throw new Error("Réponse IA sans JSON (stop: " + data.stop_reason + ")");
   return JSON.parse(text.slice(start, end + 1));
 }
+
+const SCHEMA_PHOTO = {
+  type: "object",
+  properties: { items: { type: "array", items: { type: "string" } } },
+  required: ["items"],
+};
+const SCHEMA_RECETTE = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    temps: { type: "string" },
+    personnes: { type: "integer" },
+    ingredients: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { n: { type: "string" }, q: { type: "string" }, manque: { type: "boolean" } },
+        required: ["n", "q", "manque"],
+      },
+    },
+    etapes: { type: "array", items: { type: "string" } },
+  },
+  required: ["name", "temps", "personnes", "ingredients", "etapes"],
+};
 
 async function analysePhoto(body) {
   const image = String(body.image || "");
@@ -114,11 +161,13 @@ async function analysePhoto(body) {
     "Réponds UNIQUEMENT avec du JSON valide, sans texte autour, au format " +
     '{"items":["..."]}. ' +
     (fr ? "Noms en français, " : "Names in English, ") +
-    "courts et génériques (ex : « œufs », « lait », « tomates », « riz », « jambon », « fromage », « yaourts »), sans marque ni quantité, " +
+    "courts, sans marque ni quantité (ex : « œufs », « lait », « tomates », « riz », « jambon »), " +
+    "mais PRÉCIS sur le type de produit quand on peut le savoir : pour les fromages donne la sorte (« fromage frais à tartiner » pour Kiri / Carré frais / St Môret / Philadelphia, « emmental râpé », « mozzarella », « comté », « camembert », « feta », « fromage blanc »…), " +
+    "pareil pour les yaourts (« yaourt nature », « yaourt aux fruits », « crème dessert »), la viande (« blanc de poulet », « steak haché »), la charcuterie (« jambon blanc », « lardons », « saucisson »). " +
     "sans doublon, 40 éléments maximum. " +
     "Parcours TOUTE l'image méthodiquement, zone par zone : chaque étagère de haut en bas, les bacs à légumes, la porte du frigo, le fond et les coins, même les produits à moitié cachés ou un peu flous. " +
     "Lis les étiquettes des emballages (paquets, boîtes, bocaux, briques, pots, barquettes, bouteilles) pour savoir ce qu'ils contiennent. " +
-    "Si tu reconnais le type de produit sans lire l'étiquette, donne un nom générique plutôt que de l'oublier : pot blanc de yaourt → « yaourts », bloc emballé de fromage → « fromage », barquette de charcuterie → « charcuterie », bouteille de sauce → « sauce », boîte en plastique de restes → « restes de plat ». " +
+    "Si tu reconnais le type de produit sans lire l'étiquette, donne un nom générique plutôt que de l'oublier : pot de yaourt → « yaourts », fromage emballé dont on ne voit pas la sorte → « fromage », barquette de charcuterie → « charcuterie », bouteille de sauce → « sauce », boîte en plastique de restes → « restes de plat ». " +
     "Compte aussi les boissons utiles en cuisine (lait, crème, jus), le beurre, les condiments (moutarde, ketchup, mayonnaise, cornichons), les œufs dans la porte. " +
     "Ignore tout ce qui ne se mange pas : médicaments, compléments, vaisselle, produits ménagers, cosmétiques. " +
     "Pour les plats tout prêts ou les sachets (nouilles instantanées, purée en flocons), donne le produit tel quel. N'invente pas d'aliment qui n'est pas sur la photo. " +
@@ -129,8 +178,9 @@ async function analysePhoto(body) {
       { type: "image", source: { type: "base64", media_type: mediaType, data: image } },
       { type: "text", text: "Liste tous les aliments visibles sur cette photo, étagère par étagère, sans en oublier." },
     ],
-    900,
-    PHOTO_MODEL
+    1200,
+    PHOTO_MODEL,
+    SCHEMA_PHOTO
   );
   // Filet de sécurité : on retire ce qui n'est clairement pas alimentaire,
   // même si l'IA l'a laissé passer.
@@ -161,6 +211,8 @@ async function inventerRecette(body) {
     "même en petite quantité ou caché (sauces, bouillons, pâtes toutes prêtes). " +
     "Réponds UNIQUEMENT avec du JSON valide, sans texte autour, au format : " +
     '{"name":"...","temps":"25 min","personnes":2,"ingredients":[{"n":"...","q":"200 g","manque":false}],"etapes":["..."]}. ' +
+    "Utilise chaque produit pour ce qu'il est : un fromage frais à tartiner (type Kiri) n'est ni de la feta, ni du fromage râpé, ni du fromage blanc ; ne remplace jamais un produit par un autre de la même famille. " +
+    "Tout ingrédient qui n'est pas dans la liste (hors sel, poivre, huile, eau) doit être marqué \"manque\": true. " +
     "5 à 8 étapes claires. " +
     (fr ? "Tout en français." : "Everything in English.");
   const text =
@@ -168,7 +220,7 @@ async function inventerRecette(body) {
     `Nombre de personnes : ${personnes}.\n` +
     `Contraintes alimentaires : ${contraintes.length ? contraintes.join(" ; ") : "aucune"}.` +
     (eviter.length ? `\nPropose une recette différente de celles-ci : ${eviter.join(" ; ")}.` : "");
-  const out = await askClaude(system, [{ type: "text", text }], 1500);
+  const out = await askClaude(system, [{ type: "text", text }], 3000, MODEL, SCHEMA_RECETTE);
 
   const recipe = {
     name: String(out.name || "Recette").slice(0, 120),

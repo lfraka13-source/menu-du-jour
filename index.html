@@ -1188,6 +1188,8 @@ function todayKey(d){
 }
 
 /* ---------------- Menu generation ---------------- */
+// Recettes à éviter quand on demande une « Nouvelle liste » (celles d'avant).
+var listAvoidIds = new Set();
 async function getOrCreateTodayMenu(forceRegen){
   const now = new Date();
   const key = todayKey(now);
@@ -1210,7 +1212,8 @@ async function getOrCreateTodayMenu(forceRegen){
   const chosen = {};
   ["matin","midi","soir"].forEach(meal => {
     let pool = fgPool(meal, null);
-    let candidates = pool.filter(r => !recentIds.has(r.id));
+    let candidates = pool.filter(r => !recentIds.has(r.id) && !listAvoidIds.has(r.id));
+    if(candidates.length === 0) candidates = pool.filter(r => !listAvoidIds.has(r.id));
     if(candidates.length === 0) candidates = pool;
     const pick = candidates[Math.floor(Math.random()*candidates.length)];
     chosen[meal] = pick.id;
@@ -1567,7 +1570,8 @@ async function getOrCreateMenuForDate(date){
   const chosen = {};
   ["matin","midi","soir"].forEach(meal => {
     let pool = fgPool(meal, null);
-    let candidates = pool.filter(r => !recentIds.has(r.id));
+    let candidates = pool.filter(r => !recentIds.has(r.id) && !listAvoidIds.has(r.id));
+    if(candidates.length === 0) candidates = pool.filter(r => !listAvoidIds.has(r.id));
     if(candidates.length === 0) candidates = pool;
     const pick = candidates[Math.floor(Math.random()*candidates.length)];
     chosen[meal] = pick.id;
@@ -1837,9 +1841,30 @@ async function resetCheckedState(){
   checkedState = {};
   await storeSet(checkedKey, checkedState);
 }
+// « Nouvelle liste » : de nouvelles recettes à partir d'aujourd'hui sur la
+// période (semaine ou mois), donc une nouvelle liste de courses.
 async function newShoppingList(){
-  await storeSet("courses-debut-"+shoppingScope, todayKey(new Date()));
+  const today = todayKey(new Date());
+  const days = listDays();
+  const end = new Date(); end.setDate(end.getDate()+days-1);
+  const endKey = todayKey(end);
+  const history = await storeGet("historique-menus") || {};
+  listAvoidIds = new Set();
+  Object.keys(history).forEach(k => {
+    if(k >= today && k <= endKey && history[k]){
+      Object.values(history[k]).forEach(id => listAvoidIds.add(id));
+      delete history[k];
+    }
+  });
+  await storeSet("historique-menus", history);
+  await storeSet("courses-debut-"+shoppingScope, today);
+  currentMenu = await getOrCreateTodayMenu(false);
+  for(let i=1;i<days;i++){ const d = new Date(); d.setDate(d.getDate()+i); await getOrCreateMenuForDate(d); }
+  listAvoidIds = new Set();
   await resetCheckedState();
+  renderMealCards();
+  await renderWeekTable();
+  await renderMonthTable();
   await renderShoppingList();
 }
 function formatListPeriod(start){
@@ -2227,8 +2252,8 @@ document.querySelectorAll("#courses-content .scope-toggle button").forEach(btn =
 
 document.getElementById("new-list-btn").addEventListener("click", async () => {
   const msg = lang==="fr"
-    ? "Commencer une nouvelle liste à partir d'aujourd'hui ? Les articles cochés seront remis à zéro."
-    : "Start a new list from today? Ticked items will be reset.";
+    ? "Faire une nouvelle liste ? Tu auras de nouvelles recettes à partir d'aujourd'hui (pour toute la période) et les articles cochés seront remis à zéro."
+    : "Make a new list? You'll get new recipes from today (for the whole period) and ticked items will be reset.";
   if(confirm(msg)) await newShoppingList();
 });
 
@@ -4061,6 +4086,7 @@ function sgPurgeFutureMenus(category, isBad){
   sgSet(category, "historique-menus", history);
 }
 
+var sgAvoidIds = new Set();
 function sgPickMenuForDate(category, dateKey, history, forceRegen){
   if(history[dateKey] && !forceRegen) return history[dateKey];
   const allKeys = Object.keys(history).filter(k => k !== dateKey).sort();
@@ -4071,7 +4097,8 @@ function sgPickMenuForDate(category, dateKey, history, forceRegen){
   const chosen = {};
   ["matin","midi","soir"].forEach(meal => {
     const pool = sgMenuPool(category, meal, null);
-    let candidates = pool.filter(r => !recentIds.has(r.id));
+    let candidates = pool.filter(r => !recentIds.has(r.id) && !sgAvoidIds.has(r.id));
+    if(candidates.length === 0) candidates = pool.filter(r => !sgAvoidIds.has(r.id));
     if(candidates.length === 0) candidates = pool;
     chosen[meal] = candidates[Math.floor(Math.random()*candidates.length)].id;
   });
@@ -4661,10 +4688,29 @@ function sgOpenModal(category){
   overlay.querySelectorAll(".sg-scope-toggle button").forEach(b => b.classList.toggle("active", b.dataset.scope === sgState[category].shoppingScope));
   const sgNewList = overlay.querySelector(".sg-new-list-btn");
   if(sgNewList) sgNewList.addEventListener("click", () => {
-    const msg = SG_LANG==="fr" ? "Commencer une nouvelle liste à partir d'aujourd'hui ? Les articles cochés seront remis à zéro." : "Start a new list from today? Ticked items will be reset.";
+    const msg = SG_LANG==="fr" ? "Faire une nouvelle liste ? Tu auras de nouvelles recettes à partir d'aujourd'hui (pour toute la période) et les articles cochés seront remis à zéro." : "Make a new list? You'll get new recipes from today (for the whole period) and ticked items will be reset.";
     if(!confirm(msg)) return;
-    sgSet(category, "courses-debut-"+sgState[category].shoppingScope, sgTodayKey());
+    const days = sgListDays(category);
+    const today = sgTodayKey();
+    const end = new Date(); end.setDate(end.getDate()+days-1);
+    const endKey = sgTodayKey(end);
+    const history = sgGet(category, "historique-menus", {});
+    sgAvoidIds = new Set();
+    Object.keys(history).forEach(k => {
+      if(k >= today && k <= endKey && history[k]){
+        Object.values(history[k]).forEach(id => sgAvoidIds.add(id));
+        delete history[k];
+      }
+    });
+    sgSet(category, "historique-menus", history);
+    sgSet(category, "courses-debut-"+sgState[category].shoppingScope, today);
+    sgGetOrCreateTodayMenu(category, false);
+    for(let i=1;i<days;i++){ const d = new Date(); d.setDate(d.getDate()+i); sgGetOrCreateMenuForDate(category, d); }
+    sgAvoidIds = new Set();
     sgSet(category, sgCheckedKey(category), {});
+    sgRenderMealCards(category, overlay);
+    sgRenderWeekTable(category, overlay);
+    sgRenderMonthTable(category, overlay);
     sgRenderShoppingList(category, overlay);
   });
 

@@ -44,8 +44,8 @@ async function trialAllowed(user) {
     // lignes de test sans abonnement Stripe réel sont ignorées).
     if (subId) {
       try {
-        await stripe.subscriptions.retrieve(subId);
-        return false; // cet utilisateur a déjà eu un abonnement / essai
+        const prev = await stripe.subscriptions.retrieve(subId);
+        if (!["incomplete", "incomplete_expired"].includes(prev.status)) return false; // déjà eu un abonnement / essai
       } catch (e) {
         // abonnement introuvable (ancien test) : on ignore
       }
@@ -56,8 +56,11 @@ async function trialAllowed(user) {
   if (user.email) {
     const customers = await stripe.customers.list({ email: user.email, limit: 5 });
     for (const c of customers.data) {
-      const subs = await stripe.subscriptions.list({ customer: c.id, status: "all", limit: 1 });
-      if (subs.data.length) return false; // cette adresse a déjà eu un abonnement / essai
+      const subs = await stripe.subscriptions.list({ customer: c.id, status: "all", limit: 10 });
+      // Un paiement abandonné laisse un abonnement "incomplete" jamais payé :
+      // il ne compte pas comme un essai déjà utilisé.
+      const real = subs.data.filter((x) => !["incomplete", "incomplete_expired"].includes(x.status));
+      if (real.length) return false; // cette adresse a déjà eu un abonnement / essai
     }
   }
   return true;

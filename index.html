@@ -3142,17 +3142,19 @@ function mdjRenderPaywallExtras(){
 
   // Barre compte pour les abonnés (sinon ils n'ont aucun accès à
   // "Gérer mon abonnement" ni à la déconnexion).
-  const content = document.getElementById("courses-content");
+  // Barre compte toujours visible en haut de l'onglet Courses dès qu'on est
+  // connecté (abonné, en essai ou non) : "Gérer mon abonnement" + déconnexion.
+  const coursesTab = document.getElementById("tab-courses");
   let bar = document.getElementById("mdj-account-bar");
-  if(!bar && content){
+  if(!bar && coursesTab){
     bar = document.createElement("div");
     bar.id = "mdj-account-bar";
     bar.className = "mdj-account-bar";
-    content.appendChild(bar);
+    coursesTab.insertBefore(bar, coursesTab.firstChild);
   }
   if(bar){
-    if(mdjPremium && mdjLoggedIn){
-      bar.innerHTML = `<span>${mdjT('premiumActive')}</span>
+    if(mdjLoggedIn){
+      bar.innerHTML = `<span>${mdjPremium ? mdjT('premiumActive') : (lang==="en" ? "👤 Signed in" : "👤 Connecté")}</span>
         <button data-mdj-manage>${mdjT('manage')}</button>
         <button data-mdj-logout>${mdjT('logout')}</button>`;
       bar.querySelector("[data-mdj-manage]").addEventListener("click", () => document.getElementById("manage-subscription-btn").click());
@@ -3204,9 +3206,9 @@ function mdjInjectStyles(){
   .mdj-auth-hint{font-size:12px;color:rgba(245,243,238,0.55);margin:2px 0 0;}
   #auth-code-btn{width:100%;margin-top:8px;border:none;cursor:pointer;font-family:inherit;font-weight:700;background:var(--courgette);color:#fff;font-size:15px;padding:13px;border-radius:12px;}
   #auth-send-btn{background:var(--tomate) !important;color:#fff !important;font-size:15px !important;padding:13px !important;border-radius:12px !important;}
-  .mdj-account-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-top:16px;font-size:13px;}
+  .mdj-account-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin:0 0 14px;padding:10px 12px;border-radius:12px;border:1px solid var(--chalk-line);background:rgba(245,243,238,0.05);font-size:13px;}
   .mdj-account-bar span{color:var(--miel);font-weight:600;}
-  .mdj-account-bar button{border:none;background:none;color:rgba(245,243,238,0.6);text-decoration:underline;cursor:pointer;font-family:inherit;font-size:13px;}
+  .mdj-account-bar button{border:1px solid var(--chalk-line);background:none;color:var(--chalk-text);border-radius:999px;padding:6px 12px;cursor:pointer;font-family:inherit;font-size:13px;}
   .fg-photo-btn .fg-premium{background:#2B2E28;color:var(--miel);}
   .fg-premium{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--miel);color:#2B2E28;vertical-align:middle;}
   `;

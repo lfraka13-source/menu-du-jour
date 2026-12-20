@@ -2479,7 +2479,7 @@ var FG_TXT = {
   pantrySub:{fr:"Ce que tu as déjà est retiré de ta liste de courses : tu ne rachètes rien en double et tu gaspilles moins.",en:"What you already have is removed from the shopping list, so you don't buy twice or waste."},
   pantryPh:{fr:"ex : œufs, riz, tomates, lait",en:"e.g. eggs, rice, tomatoes, milk"},
   photoBtn:{fr:"📸 Prendre en photo mon frigo / placard",en:"📸 Take a photo of my fridge / cupboard"},
-  photoHint:{fr:"L'IA reconnaît les produits et les ajoute à ta liste.",en:"AI recognises products and adds them to your list."},
+  photoHint:{fr:"L'IA reconnaît les produits et les ajoute à ta liste. Astuce : frigo bien éclairé, porte grande ouverte, et jusqu'à 4 photos d'un coup (une par étagère si le frigo est plein).",en:"AI recognises products and adds them to your list. Tip: good light, door wide open, and up to 4 photos at once (one per shelf if your fridge is full)."},
   emptyPantry:{fr:"Ta liste est vide pour l'instant.",en:"Your list is empty for now."},
   clearAll:{fr:"Tout effacer",en:"Clear all"},
   ideasTitle:{fr:"👩‍🍳 Recettes avec ce que j'ai",en:"👩‍🍳 Recipes with what I have"},
@@ -2699,7 +2699,7 @@ function fgResizeImage(file, maxSide){
       canvas.width = w; canvas.height = h;
       canvas.getContext("2d").drawImage(img, 0, 0, w, h);
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/jpeg", 0.8).split(",")[1]);
+      resolve(canvas.toDataURL("image/jpeg", 0.85).split(",")[1]);
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image")); };
     img.src = url;
@@ -2930,7 +2930,7 @@ function fgBind(root){
       fgStatus(fgT('photoWait') + (files.length>1 ? ` (${i+1}/${files.length})` : ""));
       let data;
       try{
-        const image = await fgResizeImage(files[i], 1280);
+        const image = await fgResizeImage(files[i], 1568);
         data = await fgCallAI({action:"photo", image, media_type:"image/jpeg", lang: fgLang()});
       }catch(err){ data = {error:"photo"}; }
       if(data.error){ lastError = data.error; if(data.error !== "photo") break; continue; }

@@ -12,6 +12,8 @@
 // l'appli affiche "Les fonctions IA arrivent très bientôt".
 
 const MODEL = "claude-haiku-5-5";
+// Photos : modèle plus fort, bien meilleur pour lire un frigo plein (≈ 1 centime la photo).
+const PHOTO_MODEL = process.env.IA_PHOTO_MODEL || "claude-sonnet-5-5";
 const DAILY_LIMIT = Number(process.env.IA_DAILY_LIMIT || 20);
 const MAX_IMAGE_BASE64 = 3_000_000; // ~2,2 Mo d'image
 
@@ -69,7 +71,7 @@ function cleanList(list, max, maxLen) {
     .slice(0, max);
 }
 
-async function askClaude(system, content, maxTokens) {
+async function askClaude(system, content, maxTokens, model) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -78,7 +80,7 @@ async function askClaude(system, content, maxTokens) {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: MODEL,
+      model: model || MODEL,
       max_tokens: maxTokens,
       system,
       messages: [{ role: "user", content }],
@@ -112,18 +114,23 @@ async function analysePhoto(body) {
     "Réponds UNIQUEMENT avec du JSON valide, sans texte autour, au format " +
     '{"items":["..."]}. ' +
     (fr ? "Noms en français, " : "Names in English, ") +
-    "courts et génériques (ex : « œufs », « lait », « tomates », « riz », « jambon »), sans marque ni quantité, " +
-    "sans doublon, 40 éléments maximum. Lis aussi les étiquettes des emballages visibles (paquets de pâtes, boîtes de conserve, bocaux, briques de lait) pour savoir ce qu'ils contiennent. " +
+    "courts et génériques (ex : « œufs », « lait », « tomates », « riz », « jambon », « fromage », « yaourts »), sans marque ni quantité, " +
+    "sans doublon, 40 éléments maximum. " +
+    "Parcours TOUTE l'image méthodiquement, zone par zone : chaque étagère de haut en bas, les bacs à légumes, la porte du frigo, le fond et les coins, même les produits à moitié cachés ou un peu flous. " +
+    "Lis les étiquettes des emballages (paquets, boîtes, bocaux, briques, pots, barquettes, bouteilles) pour savoir ce qu'ils contiennent. " +
+    "Si tu reconnais le type de produit sans lire l'étiquette, donne un nom générique plutôt que de l'oublier : pot blanc de yaourt → « yaourts », bloc emballé de fromage → « fromage », barquette de charcuterie → « charcuterie », bouteille de sauce → « sauce », boîte en plastique de restes → « restes de plat ». " +
+    "Compte aussi les boissons utiles en cuisine (lait, crème, jus), le beurre, les condiments (moutarde, ketchup, mayonnaise, cornichons), les œufs dans la porte. " +
     "Ignore tout ce qui ne se mange pas : médicaments, compléments, vaisselle, produits ménagers, cosmétiques. " +
-    "Pour les plats tout prêts ou les sachets (nouilles instantanées, purée en flocons), donne le produit tel quel. N'invente rien : si tu n'es pas sûr d'un produit, ne le mets pas. " +
+    "Pour les plats tout prêts ou les sachets (nouilles instantanées, purée en flocons), donne le produit tel quel. N'invente pas d'aliment qui n'est pas sur la photo. " +
     'Si la photo ne montre aucun aliment, réponds {"items":[]}.';
   const out = await askClaude(
     system,
     [
       { type: "image", source: { type: "base64", media_type: mediaType, data: image } },
-      { type: "text", text: "Liste les aliments visibles sur cette photo." },
+      { type: "text", text: "Liste tous les aliments visibles sur cette photo, étagère par étagère, sans en oublier." },
     ],
-    600
+    900,
+    PHOTO_MODEL
   );
   // Filet de sécurité : on retire ce qui n'est clairement pas alimentaire,
   // même si l'IA l'a laissé passer.

@@ -563,18 +563,7 @@
           <button class="active" data-lang="fr">FR</button>
           <button data-lang="en">EN</button>
         </div>
-        <button class="settings-btn hidden" id="settings-btn" aria-label="Réglages photos">🔑</button>
       </div>
-    </div>
-    <div class="settings-panel hidden" id="settings-panel">
-      <p class="settings-text" id="settings-text">Pour afficher de vraies photos des plats, colle une clé API gratuite Pexels (2 min, sans carte bancaire).</p>
-      <a class="settings-link" id="settings-link" href="https://www.pexels.com/api/" target="_blank" rel="noopener">→ Obtenir une clé sur pexels.com/api</a>
-      <div class="settings-row">
-        <input type="text" id="pexels-key-input" placeholder="Colle ta clé Pexels ici">
-        <button id="save-key-btn">OK</button>
-      </div>
-      <p class="settings-status" id="settings-status"></p>
-      <button class="preview-toggle" id="preview-paywall-btn">👁️ Aperçu du paywall (test visuel)</button>
     </div>
   </header>
 
@@ -1026,9 +1015,6 @@ const UI = {
   articlesP:{fr:"articles",en:"items"},
   priceDisclaimer:{fr:"estimation, prix moyens hors promotions",en:"estimate, average prices excluding promotions"},
   kcalDisclaimer:{fr:"valeur estimée, ordre de grandeur",en:"estimated value, approximate"},
-  settingsIntro:{fr:"Pour afficher de vraies photos des plats, colle une clé API gratuite Pexels (2 min, sans carte bancaire).",en:"To show real dish photos, paste a free Pexels API key (2 min, no credit card)."},
-  settingsLink:{fr:"→ Obtenir une clé sur pexels.com/api",en:"→ Get a key at pexels.com/api"},
-  settingsPlaceholder:{fr:"Colle ta clé Pexels ici",en:"Paste your Pexels key here"},
   settingsSaved:{fr:"Clé enregistrée — les photos se chargent automatiquement.",en:"Key saved — photos will load automatically."},
   settingsRemoved:{fr:"Clé retirée. Retour aux vignettes illustrées.",en:"Key removed. Back to illustrated tiles."},
   settingsLoading:{fr:"Clé enregistrée — chargement des photos en cours…",en:"Key saved — loading photos…"},
@@ -2043,9 +2029,6 @@ function applyStaticTranslations(){
   document.querySelector('[data-scope="today"]').textContent = t('scopeToday');
   document.querySelector('[data-scope="week"]').textContent = t('scopeWeek');
   document.querySelector('[data-scope="month"]').textContent = t('scopeMonth');
-  document.getElementById("settings-text").textContent = t('settingsIntro');
-  document.getElementById("settings-link").textContent = t('settingsLink');
-  document.getElementById("pexels-key-input").placeholder = t('settingsPlaceholder');
   document.getElementById("footer-text").innerHTML = t('footer');
   document.getElementById("paywall-title").textContent = t('paywallTitle');
   document.getElementById("paywall-text").textContent = t('paywallText');
@@ -2068,7 +2051,6 @@ async function checkOwnerAccess(){
     history.replaceState(null, "", cleanUrl);
   }
   const isOwner = await storeGet("is-owner");
-  document.getElementById("settings-btn").classList.toggle("hidden", !isOwner);
 }
 
  let budgetPref = "mixte";
@@ -2086,10 +2068,6 @@ async function render(){
   document.getElementById("today-date").textContent = now.toLocaleDateString(lang==='fr'?'fr-FR':'en-US',{weekday:'long', day:'numeric', month:'long'});
 
   await loadPhotoPrefs();
-  if(pexelsKey){
-    document.getElementById("pexels-key-input").value = pexelsKey;
-    document.getElementById("settings-status").textContent = t('settingsSaved');
-  }
 
   budgetPref = await storeGet("budget-pref") || "mixte"; monthBudget = Number(await storeGet("budget-mensuel")) || 0; if(monthBudget>0){ document.getElementById("budget-month-input").value = monthBudget; budgetPref = "mixte"; }   document.querySelectorAll("#budget-toggle button").forEach(b => b.classList.toggle("active", b.dataset.budget === budgetPref));    servings = await storeGet("servings-pref");
   if(!servings) servings = DEFAULT_SERVINGS;
@@ -2338,7 +2316,6 @@ document.querySelectorAll(".lang-toggle button").forEach(btn => {
     document.querySelectorAll(".lang-toggle button").forEach(b => b.classList.toggle("active", b === btn));
     applyStaticTranslations();
     document.getElementById("today-date").textContent = new Date().toLocaleDateString(lang==='fr'?'fr-FR':'en-US',{weekday:'long', day:'numeric', month:'long'});
-    if(pexelsKey) document.getElementById("settings-status").textContent = t('settingsSaved');
     renderMealCards();
     await renderShoppingList();
     await renderWeekTable();
@@ -2349,41 +2326,6 @@ document.querySelectorAll(".lang-toggle button").forEach(btn => {
     mdjRenderInstallUI();
     mdjRenderQuickPhoto();
   });
-});
-
-document.getElementById("settings-btn").addEventListener("click", () => {
-  document.getElementById("settings-panel").classList.toggle("hidden");
-});
-
-document.getElementById("preview-paywall-btn").addEventListener("click", async () => {
-  previewPaywall = !previewPaywall;
-  document.getElementById("preview-paywall-btn").textContent = previewPaywall
-    ? (lang==="fr" ? "👁️ Désactiver l'aperçu" : "👁️ Turn off preview")
-    : (lang==="fr" ? "👁️ Aperçu du paywall (test visuel)" : "👁️ Preview paywall (visual test)");
-  await renderPaywall();
-  if(previewPaywall){
-    // bascule sur l'onglet Courses pour voir le résultat immédiatement
-    document.querySelector('[data-tab="courses"]').click();
-    document.getElementById("settings-panel").classList.add("hidden");
-  }
-});
-
-document.getElementById("save-key-btn").addEventListener("click", async () => {
-  const val = document.getElementById("pexels-key-input").value.trim();
-  const status = document.getElementById("settings-status");
-  if(!val){
-    await storeSet("pexels-api-key", "");
-    pexelsKey = null;
-    status.textContent = t('settingsRemoved');
-    return;
-  }
-  pexelsKey = val;
-  await storeSet("pexels-api-key", val);
-  status.textContent = t('settingsLoading');
-  renderMealCards();
-  await renderWeekTable();
-  await renderMonthTable();
-  status.textContent = t('settingsSaved');
 });
 
 document.querySelectorAll("nav.tabs button").forEach(btn => {

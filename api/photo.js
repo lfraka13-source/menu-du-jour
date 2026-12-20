@@ -30,13 +30,14 @@ async function fromUnsplash(q) {
   const url = "https://api.unsplash.com/search/photos?per_page=3&orientation=landscape&content_filter=high&query=" +
     encodeURIComponent(q);
   const r = await fetch(url, { headers: { Authorization: "Client-ID " + key, "Accept-Version": "v1" } });
+  if (r.status === 403 || r.status === 429) {
+    const err = new Error("Quota Unsplash atteint");
+    err.rateLimited = true;
+    throw err;
+  }
   if (!r.ok) return null;
   const p = ((await r.json()).results || [])[0];
   if (!p) return null;
-  // Règle Unsplash : signaler l'utilisation de la photo
-  if (p.links && p.links.download_location) {
-    fetch(p.links.download_location, { headers: { Authorization: "Client-ID " + key } }).catch(() => {});
-  }
   const utm = "?utm_source=menu_du_jour&utm_medium=referral";
   return {
     src: p.urls.raw + "&w=900&h=560&fit=crop&q=75&auto=format",
@@ -111,6 +112,11 @@ export default async function handler(req, res) {
         }
       } catch (e) {
         console.error("Source photo en échec :", e.message);
+        if (e.rateLimited) {
+          // Quota dépassé : on ne met pas l'échec en cache, on réessaiera plus tard
+          res.setHeader("Cache-Control", "no-store");
+          return res.status(503).json({ error: "Quota photos atteint, réessaie plus tard" });
+        }
       }
     }
   }

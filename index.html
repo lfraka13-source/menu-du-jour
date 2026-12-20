@@ -1681,7 +1681,7 @@ function mdjLoadPhoto(recipe){
   if(mdjPhotoCache[key]) return Promise.resolve(mdjPhotoCache[key]);
   if(mdjPhotosOff) return Promise.resolve(null);
   if(mdjPhotoPending[key]) return mdjPhotoPending[key];
-  mdjPhotoPending[key] = fetch("/api/photo?q="+encodeURIComponent(q)+(fr?"&locale=fr-FR":""))
+  mdjPhotoPending[key] = fetch("/api/photo?v=3&q="+encodeURIComponent(q)+(fr?"&locale=fr-FR":""))
     .then(r => { if(r.status === 503) mdjPhotosOff = true; return r.ok ? r.json() : null; })
     .then(p => {
       if(p && p.src){

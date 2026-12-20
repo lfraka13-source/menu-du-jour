@@ -2432,6 +2432,7 @@ var fgProfileCache = null;
 var fgPantryCache = null;
 var fgAiRecipe = null;     // dernière recette générée par l'IA
 var fgBusy = false;
+var fgIdeaShown = 5;       // nb d'idées affichées (baisse quand on en efface une)
 var fgIdeaOffset = 0;      // page d'idées affichée ("Voir d'autres idées")
 var fgAiHistory = [];      // recettes IA déjà proposées (pour ne pas les reproposer)
 
@@ -2659,12 +2660,19 @@ function fgSuggestions(){
     scored.push({recipe:r, missing, ratio: have.length/needed.length});
   });
   scored.sort((a,b) => a.missing.length - b.missing.length || b.ratio - a.ratio);
-  return scored.filter(s => s.missing.length <= 3);
+  // On ne propose que des recettes vraiment faisables : l'ingrédient principal
+  // (le 1er de la liste, ex. le poulet du poulet basquaise) doit être dans le
+  // frigo, au plus 1 produit à acheter, et au moins 2 produits déjà là.
+  return scored.filter(s => {
+    const needed = s.recipe.ingredients.filter(i => !fgIsBasic(i.n));
+    const main = needed[0];
+    return main && fgInPantry(main.n) && s.missing.length <= 1 && (needed.length - s.missing.length) >= 2;
+  });
 }
 function fgSuggestionPage(){
   const all = fgSuggestions();
   if(fgIdeaOffset >= all.length) fgIdeaOffset = 0;
-  return {page: all.slice(fgIdeaOffset, fgIdeaOffset+5), total: all.length};
+  return {page: all.slice(fgIdeaOffset, fgIdeaOffset+fgIdeaShown), total: all.length};
 }
 
 /* ---------- IA ---------- */
@@ -2800,11 +2808,16 @@ function fgRenderAiRecipe(){
       <ul>${(r.ingredients||[]).map(i => `<li>• ${fgEsc(i.q?(i.q+" "):"")}${fgEsc(i.n)}${i.manque?` <em class="fg-miss">(${fgLang()==="fr"?"à acheter":"to buy"})</em>`:""}</li>`).join("")}</ul>
       <h4>${fgT('steps')}</h4>
       <ol>${(r.etapes||[]).map(s => `<li>${fgEsc(s)}</li>`).join("")}</ol>
-      <button class="fg-more" id="fg-ai-again">🔄 ${fgLang()==="fr"?"Une autre recette":"Another recipe"}</button>
+      <div class="fg-row">
+        <button class="fg-more" id="fg-ai-again">🔄 ${fgLang()==="fr"?"Une autre recette":"Another recipe"}</button>
+        <button class="fg-more fg-btn-light" id="fg-ai-del">🗑 ${fgLang()==="fr"?"Effacer":"Remove"}</button>
+      </div>
       <p class="fg-note">${fgT('aiNote')}</p>
     </div>`;
   const again = document.getElementById("fg-ai-again");
   if(again) again.addEventListener("click", () => { const b = document.getElementById("fg-ai-btn"); if(b) b.click(); });
+  const del = document.getElementById("fg-ai-del");
+  if(del) del.addEventListener("click", () => { fgAiRecipe = null; fgRenderAiRecipe(); const st = document.getElementById("fg-ai-status"); if(st){ st.innerHTML = ""; st.classList.add("hidden"); } });
 }
 function fgRenderDietLink(){
   const cards = document.getElementById("meal-cards");
@@ -2891,7 +2904,10 @@ function fgRender(){
               </div>
               <div class="fg-idea-actions">
                 <button class="fg-link" data-fg-toggle="${s.recipe.id}">${fgT('see')}</button>
-                <button class="fg-hide" data-fg-hide="${s.recipe.id}">🔄 ${fgLang()==="fr"?"Remplacer":"Replace"}</button>
+                <span class="fg-idea-btns">
+                  <button class="fg-hide" data-fg-hide="${s.recipe.id}">🔄 ${fgLang()==="fr"?"Remplacer":"Replace"}</button>
+                  <button class="fg-hide" data-fg-del="${s.recipe.id}">🗑 ${fgLang()==="fr"?"Effacer":"Remove"}</button>
+                </span>
               </div>
               <div class="fg-idea-body hidden" id="fg-body-${s.recipe.id}">
                 <h4>${fgT('ingredients')} (${servings} ${fgLang()==="fr"?"pers.":"servings"})</h4>
@@ -2901,7 +2917,7 @@ function fgRender(){
               </div>
             </div>`).join(""))}
       </div>
-      ${suggPage.total > 5 ? `<button class="fg-more" id="fg-more">🔄 ${fgLang()==="fr"?"Voir d'autres idées":"More ideas"}</button>` : ""}
+      ${(suggPage.total > 5 || (fgIdeaShown < 5 && suggPage.total > suggPage.page.length)) ? `<button class="fg-more" id="fg-more">🔄 ${fgLang()==="fr"?"Voir d'autres idées":"More ideas"}</button>` : ""}
       ${fgHidden().length ? `<button class="fg-link" id="fg-unhide">${fgLang()==="fr"?"Réafficher les recettes masquées":"Show hidden recipes"} (${fgHidden().length})</button>` : ""}
       <button class="fg-ai-btn" id="fg-ai-btn">${fgT('aiBtn')}${mdjPremium?"":` <span class="fg-premium">${mdjT('badge')}</span>`}</button>
       <div id="fg-ai-status" class="fg-status hidden"></div>
@@ -2975,8 +2991,15 @@ function fgBind(root){
     fgSave(FG_HIDDEN_KEY, h);
     fgRender();
   }));
+  root.querySelectorAll("[data-fg-del]").forEach(btn => btn.addEventListener("click", () => {
+    const h = fgHidden();
+    if(!h.includes(btn.dataset.fgDel)) h.push(btn.dataset.fgDel);
+    fgSave(FG_HIDDEN_KEY, h);
+    fgIdeaShown = Math.max(0, fgIdeaShown - 1);
+    fgRender();
+  }));
   const more = document.getElementById("fg-more");
-  if(more) more.addEventListener("click", () => { fgIdeaOffset += 5; fgRender(); });
+  if(more) more.addEventListener("click", () => { fgIdeaOffset += 5; fgIdeaShown = 5; fgRender(); });
   const unhide = document.getElementById("fg-unhide");
   if(unhide) unhide.addEventListener("click", () => { fgSave(FG_HIDDEN_KEY, []); fgRender(); });
   root.querySelectorAll("[data-fg-toggle]").forEach(btn => btn.addEventListener("click", () => {
@@ -3042,6 +3065,7 @@ function fgInjectStyles(){
   .fg-row input{flex:1;min-width:0;font-family:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--chalk-line);background:var(--chalk-bg);color:var(--chalk-text);}
   .fg-btn{font-family:inherit;font-weight:600;font-size:14px;padding:10px 14px;border-radius:10px;border:none;background:var(--tomate);color:#fff;cursor:pointer;}
   .fg-photo-tray{margin-top:12px;}
+  .fg-idea-btns{display:inline-flex;gap:6px;flex-wrap:wrap;}
   .fg-thumbs{display:flex;gap:8px;flex-wrap:wrap;}
   .fg-thumb{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;}
   .fg-thumb img{width:100%;height:100%;object-fit:cover;display:block;}

@@ -167,7 +167,7 @@ async function analysePhoto(body) {
     "sans doublon, 40 éléments maximum. " +
     "Parcours TOUTE l'image méthodiquement, zone par zone : chaque étagère de haut en bas, les bacs à légumes, la porte du frigo, le fond et les coins, même les produits à moitié cachés ou un peu flous. " +
     "Lis les étiquettes des emballages (paquets, boîtes, bocaux, briques, pots, barquettes, bouteilles) pour savoir ce qu'ils contiennent. " +
-    "Si tu reconnais le type de produit sans lire l'étiquette, donne un nom générique plutôt que de l'oublier : pot de yaourt → « yaourts », fromage emballé dont on ne voit pas la sorte → « fromage », barquette de charcuterie → « charcuterie », bouteille de sauce → « sauce », boîte en plastique de restes → « restes de plat ». " +
+    "Si tu reconnais le type de produit sans lire l'étiquette, donne un nom générique plutôt que de l'oublier : pot de yaourt → « yaourts », fromage emballé dont on ne voit pas la sorte → « fromage », barquette de charcuterie → « charcuterie », bouteille de sauce → « sauce ». " +
     "Compte aussi les boissons utiles en cuisine (lait, crème, jus), le beurre, les condiments (moutarde, ketchup, mayonnaise, cornichons), les œufs dans la porte. " +
     "Ignore tout ce qui ne se mange pas : médicaments, compléments, vaisselle, produits ménagers, cosmétiques. " +
     "Pour les plats tout prêts ou les sachets (nouilles instantanées, purée en flocons), donne le produit tel quel. N'invente pas d'aliment qui n'est pas sur la photo. " +
@@ -212,6 +212,7 @@ async function inventerRecette(body) {
     "Réponds UNIQUEMENT avec du JSON valide, sans texte autour, au format : " +
     '{"name":"...","temps":"25 min","personnes":2,"ingredients":[{"n":"...","q":"200 g","manque":false}],"etapes":["..."]}. ' +
     "Utilise chaque produit pour ce qu'il est : un fromage frais à tartiner (type Kiri) n'est ni de la feta, ni du fromage râpé, ni du fromage blanc ; ne remplace jamais un produit par un autre de la même famille. " +
+    "N'utilise pas les produits trop vagues (« sauce », « restes de plat », « condiment ») sauf si la recette en a vraiment l'usage. Le champ q contient seulement la quantité (ex : « 100 g », « 2 »), le nom va dans n. " +
     "Tout ingrédient qui n'est pas dans la liste (hors sel, poivre, huile, eau) doit être marqué \"manque\": true. " +
     "5 à 8 étapes claires. " +
     (fr ? "Tout en français." : "Everything in English.");

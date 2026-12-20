@@ -2479,7 +2479,7 @@ var FG_TXT = {
   pantrySub:{fr:"Ce que tu as déjà est retiré de ta liste de courses : tu ne rachètes rien en double et tu gaspilles moins.",en:"What you already have is removed from the shopping list, so you don't buy twice or waste."},
   pantryPh:{fr:"ex : œufs, riz, tomates, lait",en:"e.g. eggs, rice, tomatoes, milk"},
   photoBtn:{fr:"📸 Prendre en photo mon frigo / placard",en:"📸 Take a photo of my fridge / cupboard"},
-  photoHint:{fr:"L'IA reconnaît les produits et les ajoute à ta liste. Astuce : frigo bien éclairé, porte grande ouverte, et jusqu'à 4 photos d'un coup (une par étagère si le frigo est plein).",en:"AI recognises products and adds them to your list. Tip: good light, door wide open, and up to 4 photos at once (one per shelf if your fridge is full)."},
+  photoHint:{fr:"L'IA reconnaît les produits et les ajoute à ta liste. Astuce : frigo bien éclairé, porte grande ouverte, et tu peux ajouter jusqu'à 4 photos (une par étagère, la porte…) avant de lancer l'analyse.",en:"AI recognises products and adds them to your list. Tip: good light, door wide open, and add up to 4 photos (one per shelf, the door…) before analysing."},
   emptyPantry:{fr:"Ta liste est vide pour l'instant.",en:"Your list is empty for now."},
   clearAll:{fr:"Tout effacer",en:"Clear all"},
   ideasTitle:{fr:"👩‍🍳 Recettes avec ce que j'ai",en:"👩‍🍳 Recipes with what I have"},
@@ -2692,6 +2692,69 @@ function fgErrorMsg(code){
   if(code === "off") return fgT('aiOff');
   return fgT('aiErr');
 }
+
+/* ---------- plusieurs photos avant analyse ---------- */
+let fgPhotos = [];
+function fgRenderPhotoTray(){
+  const tray = document.getElementById("fg-photo-tray");
+  if(!tray) return;
+  const fr = fgLang()==="fr";
+  if(!fgPhotos.length){ tray.classList.add("hidden"); tray.innerHTML = ""; return; }
+  tray.classList.remove("hidden");
+  const thumbs = fgPhotos.map((f,i) => {
+    const url = URL.createObjectURL(f);
+    return `<div class="fg-thumb"><img src="${url}" alt=""><button type="button" data-rm="${i}" aria-label="${fr?"Retirer":"Remove"}">×</button></div>`;
+  }).join("");
+  const n = fgPhotos.length;
+  tray.innerHTML = `
+    <div class="fg-thumbs">${thumbs}</div>
+    <p class="fg-hint">${fr ? `${n}/4 photo${n>1?"s":""}. Ajoute d'autres étagères ou la porte du frigo, puis lance l'analyse.` : `${n}/4 photo${n>1?"s":""}. Add other shelves or the fridge door, then analyse.`}</p>
+    <div class="fg-row">
+      ${n<4 ? `<button type="button" class="fg-btn fg-btn-light" id="fg-photo-more">➕ ${fr?"Ajouter une photo":"Add a photo"}</button>` : ""}
+      <button type="button" class="fg-btn" id="fg-photo-go">🔍 ${fr?"Analyser":"Analyse"} (${n})</button>
+    </div>`;
+  tray.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => {
+    fgPhotos.splice(Number(b.dataset.rm), 1); fgRenderPhotoTray();
+  }));
+  const more = document.getElementById("fg-photo-more");
+  if(more) more.addEventListener("click", () => document.getElementById("fg-photo-input").click());
+  document.getElementById("fg-photo-go").addEventListener("click", fgAnalysePhotos);
+}
+async function fgAnalysePhotos(){
+  const files = fgPhotos.slice(0, 4);
+  if(!files.length || fgBusy) return;
+  fgBusy = true;
+  const go = document.getElementById("fg-photo-go");
+  if(go) go.disabled = true;
+  let all = [], lastError = null;
+  for(let i=0;i<files.length;i++){
+    fgStatus(fgT('photoWait') + (files.length>1 ? ` (${i+1}/${files.length})` : ""));
+    let data;
+    try{
+      const image = await fgResizeImage(files[i], 1568);
+      data = await fgCallAI({action:"photo", image, media_type:"image/jpeg", lang: fgLang()});
+    }catch(err){ data = {error:"photo"}; }
+    if(data.error){ lastError = data.error; if(data.error !== "photo") break; continue; }
+    all = all.concat(Array.isArray(data.items) ? data.items : []);
+  }
+  fgBusy = false;
+  if(!all.length){
+    if(go) go.disabled = false;
+    if(lastError === "photo") fgStatus(fgLang()==="fr" ? "Cette photo n'a pas pu être lue. Réessaie avec une photo prise par l'appareil photo (format JPEG)." : "This photo couldn't be read. Try again with a camera photo (JPEG).");
+    else if(lastError){ fgStatus(fgErrorMsg(lastError)); fgBindGoCourses(); }
+    else fgStatus(fgT('photoNone'));
+    return;
+  }
+  fgPhotos = [];
+  fgRenderPhotoTray();
+  const added = fgAddPantryItems(all);
+  await fgAfterPantryChange();
+  fgStatus(`📸 ${added} ${fgT('photoAdded')}`);
+  // "Et hop, la recette" : on enchaîne directement sur la recette IA
+  const aiBtn = document.getElementById("fg-ai-btn");
+  if(aiBtn) aiBtn.click();
+}
+
 function fgResizeImage(file, maxSide){
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -2798,6 +2861,7 @@ function fgRender(){
         ${fgT('photoBtn')}${mdjPremium?"":` <span class="fg-premium">${mdjT('badge')}</span>`}
         <input type="file" id="fg-photo-input" accept="image/*" multiple hidden>
       </label>
+      <div id="fg-photo-tray" class="fg-photo-tray hidden"></div>
       <p class="fg-hint">${fgT('photoHint')}</p>
       <div class="fg-row">
         <input type="text" id="fg-pantry-input" placeholder="${fgT('pantryPh')}">
@@ -2924,36 +2988,14 @@ function fgBind(root){
   document.getElementById("fg-photo-label").addEventListener("click", e => {
     if(!mdjPremium){ e.preventDefault(); mdjOpenPremium(); }
   });
-  document.getElementById("fg-photo-input").addEventListener("change", async e => {
-    const files = Array.from((e.target.files) || []).slice(0, 4);
+  document.getElementById("fg-photo-input").addEventListener("change", e => {
+    const files = Array.from((e.target.files) || []);
     e.target.value = "";
     if(!files.length || fgBusy) return;
-    fgBusy = true;
-    let all = [], lastError = null;
-    for(let i=0;i<files.length;i++){
-      fgStatus(fgT('photoWait') + (files.length>1 ? ` (${i+1}/${files.length})` : ""));
-      let data;
-      try{
-        const image = await fgResizeImage(files[i], 1568);
-        data = await fgCallAI({action:"photo", image, media_type:"image/jpeg", lang: fgLang()});
-      }catch(err){ data = {error:"photo"}; }
-      if(data.error){ lastError = data.error; if(data.error !== "photo") break; continue; }
-      all = all.concat(Array.isArray(data.items) ? data.items : []);
-    }
-    fgBusy = false;
-    if(!all.length){
-      if(lastError === "photo") fgStatus(fgLang()==="fr" ? "Cette photo n'a pas pu être lue. Réessaie avec une photo prise par l'appareil photo (format JPEG)." : "This photo couldn't be read. Try again with a camera photo (JPEG).");
-      else if(lastError){ fgStatus(fgErrorMsg(lastError)); fgBindGoCourses(); }
-      else fgStatus(fgT('photoNone'));
-      return;
-    }
-    const added = fgAddPantryItems(all);
-    await fgAfterPantryChange();
-    fgStatus(`📸 ${added} ${fgT('photoAdded')}`);
-    // "Et hop, la recette" : on enchaîne directement sur la recette IA
-    const aiBtn = document.getElementById("fg-ai-btn");
-    if(aiBtn) aiBtn.click();
+    fgPhotos = fgPhotos.concat(files).slice(0, 4);
+    fgRenderPhotoTray();
   });
+  fgRenderPhotoTray();
 
   document.getElementById("fg-ai-btn").addEventListener("click", async () => {
     const st = document.getElementById("fg-ai-status");
@@ -2999,6 +3041,12 @@ function fgInjectStyles(){
   .fg-row{display:flex;gap:8px;}
   .fg-row input{flex:1;min-width:0;font-family:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--chalk-line);background:var(--chalk-bg);color:var(--chalk-text);}
   .fg-btn{font-family:inherit;font-weight:600;font-size:14px;padding:10px 14px;border-radius:10px;border:none;background:var(--tomate);color:#fff;cursor:pointer;}
+  .fg-photo-tray{margin-top:12px;}
+  .fg-thumbs{display:flex;gap:8px;flex-wrap:wrap;}
+  .fg-thumb{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;}
+  .fg-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .fg-thumb button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:22px;padding:0;cursor:pointer;}
+  .fg-btn-light{background:transparent;border:1px solid currentColor;color:inherit;}
   .fg-photo-btn{display:block;text-align:center;font-weight:600;font-size:15px;padding:14px;border-radius:12px;background:var(--miel);color:#2B2E28;cursor:pointer;}
   .fg-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
   .fg-tag{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:5px 6px 5px 10px;border-radius:999px;background:rgba(245,243,238,0.1);}

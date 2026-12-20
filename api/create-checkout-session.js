@@ -24,6 +24,34 @@ async function getSupabaseUser(accessToken) {
   return res.json();
 }
 
+// Essai gratuit de 7 jours (carte bancaire demandée, rien n'est prélevé avant
+// la fin de l'essai) : une seule fois par compte et par adresse mail.
+// La règle "une fois par carte bancaire" est appliquée dans stripe-webhook.js.
+async function trialAllowed(user) {
+  try {
+    const url =
+      `${process.env.SUPABASE_URL}/rest/v1/abonnements` +
+      `?select=user_id&user_id=eq.${encodeURIComponent(user.id)}&limit=1`;
+    const r = await fetch(url, {
+      headers: {
+        apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+      },
+    });
+    if (r.ok && (await r.json()).length) return false; // déjà abonné ou essai déjà fait
+  } catch (e) {
+    console.error("Vérification essai (Supabase) :", e);
+  }
+  if (user.email) {
+    const customers = await stripe.customers.list({ email: user.email, limit: 5 });
+    for (const c of customers.data) {
+      const subs = await stripe.subscriptions.list({ customer: c.id, status: "all", limit: 1 });
+      if (subs.data.length) return false; // cette adresse a déjà eu un abonnement / essai
+    }
+  }
+  return true;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -41,8 +69,17 @@ export default async function handler(req, res) {
   }
 
   try {
+    const withTrial = await trialAllowed(user);
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
+      payment_method_collection: "always",
+      subscription_data: withTrial
+        ? {
+            trial_period_days: 7,
+            trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
+            metadata: { supabase_user_id: user.id },
+          }
+        : { metadata: { supabase_user_id: user.id } },
       payment_method_types: ["card"],
       line_items: [
         {

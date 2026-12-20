@@ -1,6 +1,6 @@
 # Conditions Générales d'Utilisation et de Vente — Menu du jour
 
-*Dernière mise à jour : 19/12/2026*
+*Dernière mise à jour : 20/12/2026*
 
 ## Article 1 — Objet
 Les présentes conditions régissent l'utilisation de l'application "Menu du jour", éditée par Clément Arliaud, auto-entrepreneur immatriculé sous le SIRET 953 500 303 00029, Six-Fours-les-Plages (83140), France. Les informations complètes relatives à l'éditeur et à l'hébergeur figurent dans nos [Mentions légales](./mentions-legales.md).
@@ -8,19 +8,19 @@ Les présentes conditions régissent l'utilisation de l'application "Menu du jou
 ## Article 2 — Description du service
 "Menu du jour" est une application web (accessible via navigateur, installable en PWA) qui génère automatiquement des suggestions de recettes quotidiennes (petit-déjeuner, déjeuner, dîner) et une liste de courses associée avec estimation de prix. L'application propose également deux modes complémentaires et optionnels, "Sport / Diète" et "Grossesse", offrant des recettes et des listes de courses adaptées à ces contextes, selon les mêmes principes de fonctionnement. Une version disponible sur l'App Store et/ou Google Play pourra être proposée ultérieurement ; les présentes conditions s'appliqueront également à cette version, sous réserve de conditions tarifaires ou de paiement spécifiques imposées par ces plateformes.
 
-L'accès aux recettes et au menu est **gratuit**. L'accès à la liste de courses automatique (jour/semaine/mois) nécessite un **abonnement payant**.
+L'accès aux recettes, au menu du jour et de la semaine et à l'onglet "Frigo" (liste de tes produits, aliments à éviter, idées de recettes de la carte) est **gratuit**. L'offre **Premium** (liste de courses automatique avec prix et anti-gaspi, menu du mois, fonctions d'intelligence artificielle : reconnaissance des aliments en photo et recettes générées) nécessite un **abonnement payant**.
 
 ## Article 3 — Tarifs et abonnement
-- Un essai gratuit de 7 jours est offert à la création de tout nouveau compte, donnant accès à la liste de courses automatique sans qu'aucun moyen de paiement ne soit demandé
-- Passé ce délai de 7 jours, l'accès à la liste de courses nécessite un abonnement payant
-- Abonnement mensuel : 4,99 € TTC/mois
-- Facturation récurrente automatique dès la souscription, tant que l'abonnement n'est pas annulé ; aucun prélèvement n'intervient pendant la période d'essai gratuite
+- Abonnement mensuel : 4,99 € TTC/mois, sans engagement
+- **Essai gratuit de 7 jours** pour un premier abonnement : une carte bancaire est demandée à l'inscription, mais **aucun prélèvement n'est effectué pendant l'essai**
+- **Sans annulation avant la fin des 7 jours, l'abonnement démarre automatiquement** et le premier mois (4,99 €) est prélevé à la fin de l'essai, puis chaque mois à la même date tant que l'abonnement n'est pas annulé
+- L'essai gratuit est limité à **un seul essai par personne** : il n'est pas accordé à un compte, une adresse e-mail ou une carte bancaire ayant déjà bénéficié d'un essai ou d'un abonnement. Dans ce cas, l'abonnement démarre et est prélevé dès la souscription
 - Paiement traité par Stripe ; Clément Arliaud n'a jamais accès à tes coordonnées bancaires complètes
 - Les prix affichés dans la liste de courses sont des **estimations moyennes** et ne constituent pas un engagement de prix réel en magasin
 - TVA non applicable, article 293 B du Code Général des Impôts (Clément Arliaud bénéficie de la franchise en base de TVA)
 
 ## Article 4 — Annulation et remboursement
-- Tu peux annuler ton abonnement à tout moment depuis ton compte, en cliquant sur "Gérer mon abonnement" (portail client Stripe sécurisé), ou en envoyant une demande à menu-du-jour@outlook.com
+- Tu peux annuler ton essai ou ton abonnement à tout moment depuis ton compte (annuler pendant l'essai = aucun prélèvement), en cliquant sur "Gérer mon abonnement" (portail client Stripe sécurisé), ou en envoyant une demande à menu-du-jour@outlook.com
 - L'annulation prend effet à la fin de la période déjà payée ; aucun remboursement au prorata n'est effectué pour le mois en cours, sauf disposition légale contraire
 - Conformément au droit de la consommation français, un droit de rétractation de 14 jours s'applique aux consommateurs pour un premier abonnement, sauf si tu as commencé à utiliser le service avec ton accord exprès (ce qui vaut renonciation à ce droit pour un service numérique immédiatement accessible)
 

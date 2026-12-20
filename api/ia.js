@@ -12,7 +12,6 @@
 // l'appli affiche "Les fonctions IA arrivent très bientôt".
 
 const MODEL = "claude-haiku-5-5";
-const TRIAL_DAYS = 7;
 const DAILY_LIMIT = Number(process.env.IA_DAILY_LIMIT || 20);
 const MAX_IMAGE_BASE64 = 3_000_000; // ~2,2 Mo d'image
 
@@ -58,8 +57,8 @@ async function hasAccess(user) {
   } catch (e) {
     console.error("Vérification abonnement :", e);
   }
-  if (!user.created_at) return false;
-  return Date.now() - new Date(user.created_at).getTime() < TRIAL_DAYS * 24 * 3600 * 1000;
+  // L'essai gratuit passe désormais par Stripe (statut "actif" pendant l'essai)
+  return false;
 }
 
 function cleanList(list, max, maxLen) {

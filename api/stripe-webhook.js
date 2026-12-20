@@ -78,6 +78,33 @@ export default async function handler(req, res) {
         const stripeCustomerId = session.customer;
         const stripeSubscriptionId = session.subscription;
 
+        // Anti-triche : une seule période d'essai par carte bancaire, même avec
+        // une autre adresse mail. Si la carte a déjà servi pour un essai,
+        // l'essai s'arrête tout de suite et le premier mois est prélevé.
+        if (stripeSubscriptionId) {
+          try {
+            const sub = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
+              expand: ["default_payment_method"],
+            });
+            const fp = sub.default_payment_method && sub.default_payment_method.card
+              ? sub.default_payment_method.card.fingerprint
+              : null;
+            if (sub.status === "trialing" && fp) {
+              const found = await stripe.customers.search({
+                query: `metadata["essai_carte"]:"${fp}"`,
+              });
+              const other = found.data.find((c) => c.id !== stripeCustomerId);
+              if (other) {
+                await stripe.subscriptions.update(stripeSubscriptionId, { trial_end: "now" });
+              } else {
+                await stripe.customers.update(stripeCustomerId, { metadata: { essai_carte: fp } });
+              }
+            }
+          } catch (e) {
+            console.error("Contrôle carte / essai :", e.message);
+          }
+        }
+
         const { error } = await supabase.from("abonnements").upsert(
           {
             user_id: userId,

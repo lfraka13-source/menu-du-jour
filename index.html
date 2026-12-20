@@ -625,7 +625,7 @@
           </div>
         </div>
 
-        <button id="subscribe-btn" class="subscribe-btn hidden">S'abonner — 4,99 €/mois</button>
+        <button id="subscribe-btn" class="subscribe-btn hidden">Démarrer mes 7 jours gratuits</button>
         <p class="paywall-status" id="paywall-status"></p>
         <button id="manage-subscription-btn" class="logout-link hidden">Gérer mon abonnement</button>
         <button id="logout-btn" class="logout-link hidden">Se déconnecter</button>
@@ -924,7 +924,7 @@ const UI = {
   paywallText:{fr:"Profite de 7 jours d'essai gratuit, puis débloque la liste de courses automatique (jour, semaine, mois) et les prix estimés pour 4,99 €/mois.",en:"Enjoy a 7-day free trial, then unlock the automatic shopping list (day, week, month) and estimated prices for €4.99/month."},
   authEmailPlaceholder:{fr:"ton@email.fr",en:"you@email.com"},
   authSendBtn:{fr:"Recevoir un lien de connexion",en:"Get a sign-in link"},
-  subscribeBtn:{fr:"S'abonner — 4,99 €/mois",en:"Subscribe — €4.99/month"},
+  subscribeBtn:{fr:"Démarrer mes 7 jours gratuits",en:"Start my 7-day free trial"},
   logoutBtn:{fr:"Se déconnecter",en:"Sign out"},
   manageCookies:{fr:"Gérer mes cookies",en:"Manage cookies"},
 cookieBannerText:{fr:"Nous utilisons des cookies pour mesurer l'audience et personnaliser nos publicités (Meta). Tu peux accepter ou refuser ces cookies non essentiels ; l'application fonctionne sans eux.",en:"We use cookies to measure traffic and personalize our ads (Meta). You can accept or decline these non essential cookies; the app works fine without them."},
@@ -1052,6 +1052,9 @@ async function checkSubscriptionStatus(session){
 }
 
 async function checkTrialAccess(session){
+  // Essai gratuit désormais géré par Stripe (carte demandée, 7 jours sans
+  // prélèvement) : plus d'accès automatique aux comptes récents.
+  return false;
   try{
     const res = await fetch(SUPABASE_URL+"/auth/v1/user", {
       headers:{ "apikey":SUPABASE_ANON_KEY, "Authorization":"Bearer "+session.access_token }
@@ -2491,7 +2494,7 @@ var FG_TXT = {
   aiWait:{fr:"⏳ L'IA réfléchit…",en:"⏳ AI is thinking…"},
   photoWait:{fr:"⏳ Analyse de la photo…",en:"⏳ Analysing the photo…"},
   aiNote:{fr:"Recette générée par IA : vérifie les ingrédients selon tes allergies.",en:"AI-generated recipe: check ingredients against your allergies."},
-  needLogin:{fr:"Les fonctions IA font partie de l'offre Premium (essai gratuit 7 jours).",en:"AI features are for subscribers. Log in or subscribe in the Shopping tab."},
+  needLogin:{fr:"Les fonctions IA font partie de l'offre Premium (7 jours gratuits).",en:"AI features are for subscribers. Log in or subscribe in the Shopping tab."},
   goCourses:{fr:"Essayer gratuitement",en:"Go to Shopping tab"},
   aiOff:{fr:"Les fonctions IA arrivent très bientôt 🙂",en:"AI features are coming very soon 🙂"},
   aiErr:{fr:"Oups, l'IA n'a pas pu répondre. Réessaie dans un instant.",en:"Oops, the AI couldn't answer. Try again in a moment."},
@@ -3037,11 +3040,11 @@ var MDJ_TXT = {
   heroB2:{fr:"👩‍🍳 Et hop : une recette avec ce que tu as déjà",en:"👩‍🍳 Boom: a recipe with what you already have"},
   heroB3:{fr:"🛒 Les menus et la liste de courses se font tout seuls",en:"🛒 Menus and shopping list done for you"},
   heroCta:{fr:"Essayer 7 jours gratuits",en:"Try 7 days free"},
-  heroSub:{fr:"Sans carte bancaire · juste ton email",en:"No credit card · just your email"},
+  heroSub:{fr:"Sans engagement · annulable en 1 clic",en:"No commitment · cancel in one click"},
   monthTitle:{fr:"Ton mois de repas, planifié d'un coup",en:"Your whole month of meals, planned at once"},
   monthText:{fr:"Le menu du mois fait partie de Premium, avec la liste de courses automatique et les fonctions IA.",en:"The monthly menu is part of Premium, with the automatic shopping list and AI features."},
   premiumTitle:{fr:"Passe à Premium",en:"Go Premium"},
-  premiumText:{fr:"7 jours gratuits, sans carte bancaire. Ensuite 4,99 €/mois, sans engagement.",en:"7 days free, no credit card. Then €4.99/month, cancel anytime."},
+  premiumText:{fr:"7 jours gratuits, puis 4,99 €/mois. Ta carte est demandée mais rien n'est prélevé pendant l'essai : annule en un clic avant la fin si ça ne te plaît pas. (Essai réservé au premier abonnement.)",en:"7 days free, then €4.99/month. Nothing is charged during the trial, cancel in one click anytime."},
   b1:{fr:"🛒 Liste de courses automatique, rangée par rayon, avec les prix",en:"🛒 Automatic shopping list, sorted by aisle, with prices"},
   b2:{fr:"♻️ Ce que tu as déjà est retiré de la liste",en:"♻️ What you already have is removed from the list"},
   b3:{fr:"📸 Photo du frigo : l'IA reconnaît tes produits",en:"📸 Fridge photo: AI recognises your products"},
@@ -3879,7 +3882,7 @@ const SG_TXT = {
   forServings:{fr:"pour",en:"for"},
   paywallTitle:{fr:"Liste de courses réservée aux abonnés",en:"Shopping list for subscribers only"},
   paywallText:{fr:"Débloque la liste de courses de ce mode avec le même abonnement que le plan standard (7 jours d'essai gratuit, puis 4,99 €/mois).",en:"Unlock this mode's shopping list with the same subscription as the standard plan (7-day free trial, then €4.99/month)."},
-  subscribeBtn:{fr:"S'abonner — 4,99 €/mois",en:"Subscribe — €4.99/month"},
+  subscribeBtn:{fr:"Démarrer mes 7 jours gratuits",en:"Start my 7-day free trial"},
   loginFirst:{fr:"Connecte-toi d'abord depuis l'onglet Courses du menu standard, puis reviens ici.",en:"Log in first from the Shopping tab on the standard menu, then come back here."},
   checkingAccess:{fr:"Vérification de ton abonnement…",en:"Checking your subscription…"},
 };
@@ -4416,7 +4419,7 @@ async function sgCheckAndRenderCourses(category, overlay){
       overlay.remove();
       if(typeof mdjOpenPremium === "function") mdjOpenPremium();
     };
-    textEl.textContent = sgT('paywallText') + (SG_LANG==="fr" ? " Sans carte bancaire, juste ton email." : " No credit card, just your email.");
+    textEl.textContent = sgT('paywallText') + (SG_LANG==="fr" ? " 7 jours gratuits, annulables en un clic." : " 7 days free, cancel in one click.");
   }
 }/* ---------------- Construction du modal ---------------- */
 function sgToxoHTML(){

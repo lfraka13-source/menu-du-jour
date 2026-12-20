@@ -31,14 +31,25 @@ async function trialAllowed(user) {
   try {
     const url =
       `${process.env.SUPABASE_URL}/rest/v1/abonnements` +
-      `?select=user_id&user_id=eq.${encodeURIComponent(user.id)}&limit=1`;
+      `?select=stripe_subscription_id&user_id=eq.${encodeURIComponent(user.id)}&limit=1`;
     const r = await fetch(url, {
       headers: {
         apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
         Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
       },
     });
-    if (r.ok && (await r.json()).length) return false; // déjà abonné ou essai déjà fait
+    const rows = r.ok ? await r.json() : [];
+    const subId = rows[0] && rows[0].stripe_subscription_id;
+    // Seul un VRAI abonnement Stripe passé bloque l'essai (les anciennes
+    // lignes de test sans abonnement Stripe réel sont ignorées).
+    if (subId) {
+      try {
+        await stripe.subscriptions.retrieve(subId);
+        return false; // cet utilisateur a déjà eu un abonnement / essai
+      } catch (e) {
+        // abonnement introuvable (ancien test) : on ignore
+      }
+    }
   } catch (e) {
     console.error("Vérification essai (Supabase) :", e);
   }

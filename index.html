@@ -1636,7 +1636,7 @@ async function ensurePhotoLoaded(recipe){
 
 // Photos des plats : récupérées par /api/photo (clé Pexels côté serveur),
 // gardées en cache sur le téléphone pour ne pas recharger à chaque fois.
-var MDJ_PHOTO_CACHE_KEY = "photos-plats-v3";
+var MDJ_PHOTO_CACHE_KEY = "photos-plats-v4";
 try{ localStorage.removeItem("photos-plats-v2"); }catch(e){}
 var mdjPhotoCache = (function(){ try{ return JSON.parse(localStorage.getItem(MDJ_PHOTO_CACHE_KEY)||"{}") || {}; }catch(e){ return {}; } })();
 var mdjPhotoPending = {};
@@ -1686,7 +1686,7 @@ function mdjLoadPhoto(recipe){
   if(mdjPhotoCache[key]) return Promise.resolve(mdjPhotoCache[key]);
   if(mdjPhotosOff) return Promise.resolve(null);
   if(mdjPhotoPending[key]) return mdjPhotoPending[key];
-  mdjPhotoPending[key] = fetch("/api/photo?v=3&q="+encodeURIComponent(q)+(fr?"&locale=fr-FR":""))
+  mdjPhotoPending[key] = fetch("/api/photo?v=4&q="+encodeURIComponent(q)+(fr?"&locale=fr-FR":""))
     .then(r => { if(r.status === 503) mdjPhotosOff = true; return r.ok ? r.json() : null; })
     .then(p => {
       if(p && p.src){

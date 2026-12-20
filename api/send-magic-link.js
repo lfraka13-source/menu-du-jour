@@ -25,10 +25,31 @@ async function generateSupabaseMagicLink(email, redirectTo) {
     throw new Error(`Supabase generate_link error: ${res.status} ${errText}`);
   }
   const data = await res.json();
-  return data.action_link || (data.properties && data.properties.action_link);
+  return {
+    link: data.action_link || (data.properties && data.properties.action_link),
+    code: (data.properties && data.properties.email_otp) || data.email_otp || null,
+  };
 }
 
-async function sendEmailViaResend(email, link) {
+// Nouveau visiteur : on crée d'abord son compte (email déjà confirmé,
+// puisqu'il prouve son adresse en utilisant le lien ou le code reçu).
+async function createSupabaseUser(email) {
+  const res = await fetch(`${process.env.SUPABASE_URL}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+    },
+    body: JSON.stringify({ email, email_confirm: true }),
+  });
+  // 422 = le compte existe déjà : ce n'est pas une erreur ici
+  if (!res.ok && res.status !== 422) {
+    throw new Error(`Supabase create user error: ${res.status} ${await res.text()}`);
+  }
+}
+
+async function sendEmailViaResend(email, link, code) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -38,11 +59,13 @@ async function sendEmailViaResend(email, link) {
     body: JSON.stringify({
       from: "Menu du jour <no-reply@menu-du-jour.com>",
       to: [email],
-      subject: "Ton lien de connexion — Menu du jour",
+      subject: code ? `${code} — ton code de connexion Menu du jour` : "Ton lien de connexion — Menu du jour",
       html: `
         <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;">
           <h2 style="margin-bottom:8px;">Menu du jour</h2>
-          <p>Clique sur le bouton ci-dessous pour te connecter :</p>
+          ${code ? `<p>Ton code de connexion :</p>
+          <p style="text-align:center;font-size:34px;letter-spacing:8px;font-weight:700;margin:16px 0;">${code}</p>
+          <p>Tape ce code dans l'appli Menu du jour. Tu peux aussi cliquer sur le bouton ci-dessous :</p>` : `<p>Clique sur le bouton ci-dessous pour te connecter :</p>`}
           <p style="text-align:center;margin:28px 0;">
             <a href="${link}" style="background:#C1502E;color:#fff;padding:12px 24px;border-radius:24px;text-decoration:none;font-weight:600;display:inline-block;">
               Se connecter
@@ -72,11 +95,20 @@ export default async function handler(req, res) {
   }
 
   try {
-    const link = await generateSupabaseMagicLink(email, redirect_to || process.env.APP_URL);
-    if (!link) {
+    const cleanEmail = email.trim().toLowerCase();
+    const redirect = redirect_to || process.env.APP_URL;
+    let result;
+    try {
+      result = await generateSupabaseMagicLink(cleanEmail, redirect);
+    } catch (e) {
+      // Compte inexistant : on le crée puis on régénère le lien
+      await createSupabaseUser(cleanEmail);
+      result = await generateSupabaseMagicLink(cleanEmail, redirect);
+    }
+    if (!result || !result.link) {
       throw new Error("Aucun lien renvoyé par Supabase");
     }
-    await sendEmailViaResend(email, link);
+    await sendEmailViaResend(cleanEmail, result.link, result.code);
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.error("Erreur envoi magic link :", err);

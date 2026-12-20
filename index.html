@@ -449,6 +449,7 @@
   .budget-month-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 20px 0;font-size:13px;color:rgba(245,243,238,0.8);}
   .budget-month-row .bm-field{display:inline-flex;align-items:center;gap:6px;}
   .budget-month-row input{width:90px;padding:8px 10px;border-radius:10px;border:1px solid var(--chalk-line);background:transparent;color:inherit;font:inherit;font-size:15px;}
+  .bm-reset{border:1px solid var(--chalk-line);background:transparent;color:inherit;font:inherit;font-size:12.5px;padding:7px 12px;border-radius:999px;cursor:pointer;}
   .budget-month-info{flex-basis:100%;margin:4px 0 0;font-size:12.5px;line-height:1.4;}
   .scope-toggle button{
     flex:1;padding:10px 8px;border-radius:20px;
@@ -583,7 +584,7 @@
     <button data-tab="mois">Mois</button>
     <button data-tab="courses">Courses</button>
     <button data-tab="frigo">Frigo</button>
-  </nav><div class="budget-row"><span class="budget-label" id="budget-label">Budget</span><div class="scope-toggle" id="budget-toggle"><button data-budget="bas">Petit prix</button><button data-budget="moyen">Confort</button><button class="active" data-budget="mixte">Mixte</button></div></div><div class="budget-month-row"><label for="budget-month-input" id="budget-month-label">Ou mon budget courses du mois :</label><span class="bm-field"><input type="number" id="budget-month-input" inputmode="numeric" min="0" step="10" placeholder="ex : 400"> €</span><p id="budget-month-info" class="budget-month-info hidden"></p></div>
+  </nav><div class="budget-row"><span class="budget-label" id="budget-label">Budget</span><div class="scope-toggle" id="budget-toggle"><button data-budget="bas">Petit prix</button><button data-budget="moyen">Confort</button><button class="active" data-budget="mixte">Mixte</button></div></div><div class="budget-month-row"><label for="budget-month-input" id="budget-month-label">Ou mon budget courses du mois :</label><span class="bm-field"><input type="number" id="budget-month-input" inputmode="numeric" min="0" step="10" placeholder="ex : 400"> €</span><button type="button" id="budget-month-reset" class="bm-reset">↺ Réinitialiser</button><p id="budget-month-info" class="budget-month-info hidden"></p></div>
 
   <main>
     <section id="tab-menu">
@@ -2252,6 +2253,7 @@ function renderListPeriod(){
   document.getElementById("list-period-text").textContent = "📅 " + formatListPeriod(start);
   document.getElementById("new-list-btn").textContent = lang==="fr" ? "🔄 Nouvelle liste" : "🔄 New list";
   const bml = document.getElementById("budget-month-label"); if(bml) bml.textContent = lang==="fr" ? "Ou mon budget courses du mois :" : "Or my monthly grocery budget:";
+  const bmr = document.getElementById("budget-month-reset"); if(bmr) bmr.textContent = lang==="fr" ? "↺ Réinitialiser" : "↺ Reset";
   if(typeof mdjRenderBudgetInfo === "function") mdjRenderBudgetInfo();
 }
 
@@ -2444,6 +2446,13 @@ async function mdjApplyMonthBudget(){
   renderMonthTable();
   mdjRenderBudgetInfo();
 }
+document.getElementById("budget-month-reset").addEventListener("click", async () => {
+  monthBudget = 0; await storeSet("budget-mensuel", 0);
+  budgetPref = "mixte"; await storeSet("budget-pref", "mixte");
+  document.getElementById("budget-month-input").value = "";
+  document.querySelectorAll("#budget-toggle button").forEach(b => b.classList.toggle("active", b.dataset.budget === "mixte"));
+  await mdjApplyMonthBudget();
+});
 document.getElementById("budget-month-input").addEventListener("change", async e => {
   const v = Math.max(0, Math.round(Number(e.target.value) || 0));
   monthBudget = v;
@@ -4398,7 +4407,7 @@ function sgBudgetHTML(category){
   const btn = (v, l) => `<button data-sg-budget="${v}" class="${(!mbOn && b===v)?"active":""}">${l}</button>`;
   const mb = sgMonthBudget(category);
   return `<div class="budget-row sg-budget-row"><span class="budget-label">Budget</span><div class="scope-toggle">${btn("bas", fr?"Petit prix":"Budget")}${btn("moyen", fr?"Confort":"Comfort")}${btn("mixte", fr?"Mixte":"Mixed")}</div></div>
-  <div class="budget-month-row sg-bm-row"><label>${fr?"Ou mon budget courses du mois :":"Or my monthly grocery budget:"}</label><span class="bm-field"><input type="number" class="sg-bm-input" inputmode="numeric" min="0" step="10" placeholder="${fr?"ex : 400":"e.g. 400"}" value="${mb||""}"> €</span><p class="budget-month-info sg-bm-info hidden"></p></div>`;
+  <div class="budget-month-row sg-bm-row"><label>${fr?"Ou mon budget courses du mois :":"Or my monthly grocery budget:"}</label><span class="bm-field"><input type="number" class="sg-bm-input" inputmode="numeric" min="0" step="10" placeholder="${fr?"ex : 400":"e.g. 400"}" value="${mb||""}"> €</span><button type="button" class="bm-reset sg-bm-reset">${fr?"↺ Réinitialiser":"↺ Reset"}</button><p class="budget-month-info sg-bm-info hidden"></p></div>`;
 }
 function sgRenderBudgetInfo(category, overlay){
   const el = overlay.querySelector(".sg-bm-info");
@@ -4430,6 +4439,14 @@ function sgBindBudget(category, overlay){
     sgSet(category, "budget-mensuel", v);
     const b = sgBudget(category);
     overlay.querySelectorAll("[data-sg-budget]").forEach(x => x.classList.toggle("active", !v && x.dataset.sgBudget === b));
+    sgRegenForBudget(category, overlay);
+  });
+  const rst = overlay.querySelector(".sg-bm-reset");
+  if(rst) rst.addEventListener("click", () => {
+    sgSet(category, "budget-mensuel", 0);
+    sgSet(category, "budget", "mixte");
+    if(inp) inp.value = "";
+    overlay.querySelectorAll("[data-sg-budget]").forEach(x => x.classList.toggle("active", x.dataset.sgBudget === "mixte"));
     sgRegenForBudget(category, overlay);
   });
   sgRenderBudgetInfo(category, overlay);
@@ -5139,6 +5156,7 @@ function sgInjectStyles(){
     .sg-tabs{padding:0 20px;}
     .sg-budget-row{padding:4px 20px 0;}
     .sg-bm-row{padding:8px 20px 10px;}
+    .sg-bm-row .bm-reset{border:1px solid rgba(245,243,238,0.25);background:transparent;color:inherit;font:inherit;font-size:12.5px;padding:7px 12px;border-radius:999px;cursor:pointer;}
     .sg-main{padding:18px 20px 30px;}
     .sg-photo-tile{font-size:34px;line-height:1;margin-bottom:8px;}
     .sg-photo-tile.small{font-size:26px;margin-bottom:6px;}

@@ -1680,26 +1680,15 @@ function mdjPhotoImgHTML(p, alt){
   return `<img src="${mdjEsc(p.src)}" alt="${mdjEsc(alt)}" loading="lazy">` +
     (p.by ? `<a class="photo-credit" href="${mdjEsc(p.link||"#")}" target="_blank" rel="noopener" title="${mdjEsc((p.source||"")+(p.license?" – "+p.license:""))}">📷 ${mdjEsc(p.by)}${p.license ? " · "+mdjEsc(p.license) : (p.source ? " · "+mdjEsc(p.source) : "")}</a>` : "");
 }
+// Photos vérifiées une à une (fichier photos.json) : aucune recherche en
+// direct, donc pas de quota consommé par les visiteurs et pas de photo hors sujet.
+var MDJ_PHOTOS = null;
+var mdjPhotosReady = fetch("/photos.json?v=1").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => { MDJ_PHOTOS = d || {}; mdjHydratePhotos(document); return MDJ_PHOTOS; });
 function mdjLoadPhoto(recipe){
-  const {q, fr} = mdjPhotoQuery(recipe);
-  const key = (fr?"fr:":"en:")+q;
-  if(mdjPhotoCache[key]) return Promise.resolve(mdjPhotoCache[key]);
-  if(mdjPhotosOff) return Promise.resolve(null);
-  if(mdjPhotoPending[key]) return mdjPhotoPending[key];
-  mdjPhotoPending[key] = fetch("/api/photo?v=4&q="+encodeURIComponent(q)+(fr?"&locale=fr-FR":""))
-    .then(r => { if(r.status === 503) mdjPhotosOff = true; return r.ok ? r.json() : null; })
-    .then(p => {
-      if(p && p.src){
-        mdjPhotoCache[key] = p;
-        try{ localStorage.setItem(MDJ_PHOTO_CACHE_KEY, JSON.stringify(mdjPhotoCache)); }catch(e){}
-        return p;
-      }
-      return null;
-    })
-    .catch(() => null);
-  return mdjPhotoPending[key];
+  return mdjPhotosReady.then(d => (d && d[recipe.id]) || null);
 }
 function mdjHydratePhotos(root, finder){
+  if(!MDJ_PHOTOS) return;
   (root||document).querySelectorAll(".photo-tile[data-recipe]:not([data-hydrated])").forEach(tile => {
     tile.dataset.hydrated = "1";
     const id = tile.dataset.recipe;
@@ -1801,8 +1790,7 @@ function dishName(recipe){ return lang==="fr" ? recipe.name : (RECIPE_EN[recipe.
 function dishSteps(recipe){ return lang==="fr" ? recipe.steps : (RECIPE_EN[recipe.id]&&RECIPE_EN[recipe.id].steps || recipe.steps); }
 
 function photoTileHTML(recipe, sizeClass){
-  const {q, fr} = mdjPhotoQuery(recipe);
-  const cached = mdjPhotoCache[(fr?"fr:":"en:")+q];
+  const cached = MDJ_PHOTOS && MDJ_PHOTOS[recipe.id];
   const [a,b] = getDishTheme(recipe.name);
   if(cached){
     return `<div class="photo-tile ${sizeClass||''}" data-recipe="${recipe.id}" data-hydrated="1">${mdjPhotoImgHTML(cached, recipe.name)}</div>`;
